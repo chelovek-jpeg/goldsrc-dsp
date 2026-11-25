@@ -1,0 +1,79 @@
+cmake_minimum_required(VERSION 3.25.0)
+
+project(goldsrc_dsp VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# The editor is VSTGUI-based, so the SDK must build the vstgui targets too.
+set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)
+
+set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../vst3sdk")
+list(APPEND CMAKE_MODULE_PATH "${SDK_DIR}/cmake/modules")
+include(SMTG_VST3_SDK)
+
+add_subdirectory("${SDK_DIR}" "${CMAKE_BINARY_DIR}/vst3sdk")
+smtg_enable_vst3_sdk()
+
+smtg_add_vst3plugin(goldsrc_dsp
+    dsp/alpha_room.cpp
+    dsp/alpha_stages.cpp
+    dsp/delay_line.cpp
+    dsp/resampler.cpp
+    dsp/room_amod.cpp
+    dsp/room_delay.cpp
+    dsp/room_dsp.cpp
+    dsp/room_reverb.cpp
+    params.cpp
+    plugin/entry.cpp
+    plugin/hldspcontroller.cpp
+    plugin/hldspprocessor.cpp
+    plugin/statestream.cpp
+    preset_state.cpp
+    resource/info.rc
+)
+
+target_link_libraries(goldsrc_dsp
+    PRIVATE
+        sdk
+        vstgui_support
+)
+
+# VST3Editor loads the "view" template from Contents/Resources at run time, and the picture names in its
+# <bitmaps> table resolve next to it, so the preset pictures have to be copied in there too. They land under
+# their own file names: "../assets/NN.png" becomes Contents/Resources/NN.png.
+smtg_target_add_plugin_resources(goldsrc_dsp
+    RESOURCES
+        resource/hldsp.uidesc
+        ../assets/00.png
+        ../assets/01.png
+        ../assets/02.png
+        ../assets/03.png
+        ../assets/04.png
+        ../assets/05.png
+        ../assets/06.png
+        ../assets/07.png
+        ../assets/08.png
+        ../assets/09.png
+        ../assets/10.png
+        ../assets/11.png
+        ../assets/12.png
+        ../assets/13.png
+        ../assets/14.png
+        ../assets/15.png
+        ../assets/16.png
+        ../assets/17.png
+        ../assets/18.png
+        ../assets/19.png
+        ../assets/20.png
+        ../assets/21.png
+        ../assets/22.png
+        ../assets/23.png
+        ../assets/24.png
+        ../assets/25.png
+        ../assets/26.png
+        ../assets/27.png
+        ../assets/28.png
+)

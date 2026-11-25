@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vstgui-ui-description version="1">
+	<fonts>
+		<font name="Mono16" font-name="Consolas" size="16" bold="true"/>
+		<font name="Mono25" font-name="Consolas" size="25"/>
+		<font name="Mono11Bold" font-name="Consolas" size="11" bold="true"/>
+		<font name="Mono11" font-name="Consolas" size="11"/>
+		<font name="Mono10" font-name="Consolas" size="10"/>
+	</fonts>
+	<colors>
+		<color name="FieldFill" rgba="#0000004c"/>
+		<color name="FrameFill" rgba="#0000004c"/>
+		<color name="FrameStroke" rgba="#0000004d"/>
+		<color name="Title" rgba="#eef2e8ff"/>
+		<color name="Section" rgba="#c2ccb6ff"/>
+		<color name="Label" rgba="#aeb9a4ff"/>
+		<color name="Value" rgba="#e6ebdfff"/>
+		<color name="KnobBody" rgba="#121417ff"/>
+		<color name="Corona" rgba="#ffa040ff"/>
+		<color name="Handle" rgba="#eef0f2ff"/>
+		<color name="HandleShadow" rgba="#4d5257ff"/>
+	</colors>
+	<template class="CViewContainer" maxSize="1304, 512" minSize="652, 256" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="652, 256" transparent="true">
+		<view class="CControl" control-tag="preset" custom-view-name="hl_bg" mouse-enabled="false" origin="0, 0" size="652, 256"/>
+		<view back-color="FrameFill" class="CParamDisplay" frame-color="FrameStroke" frame-width="1" mouse-enabled="false" origin="462, 21" round-rect-radius="4" size="51, 66" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view back-color="FrameFill" class="CParamDisplay" frame-color="FrameStroke" frame-width="1" mouse-enabled="false" origin="462, 103" round-rect-radius="4" size="141, 66" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view back-color="FrameFill" class="CParamDisplay" frame-color="FrameStroke" frame-width="1" mouse-enabled="false" origin="462, 185" round-rect-radius="4" size="186, 66" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view class="CTextLabel" font="Mono11Bold" font-color="Section" mouse-enabled="false" origin="462, 8" size="51, 11" style-no-frame="true" text-alignment="left" title="BASE" transparent="true"/>
+		<view class="CTextLabel" font="Mono11Bold" font-color="Section" mouse-enabled="false" origin="462, 90" size="141, 11" style-no-frame="true" text-alignment="left" title="REVERB" transparent="true"/>
+		<view class="CTextLabel" font="Mono11Bold" font-color="Section" mouse-enabled="false" origin="462, 172" size="186, 11" style-no-frame="true" text-alignment="left" title="DELAY" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="463, 23" size="50, 11" style-no-frame="true" text-alignment="center" title="low pass" transparent="true"/>
+		<view boxfill-color="KnobBody" boxframe-color="FrameStroke" checkmark-color="Handle" class="CCheckBox" control-tag="room_lp" default-value="1" draw-crossbox="false" font="Mono25" font-color="Value" frame-width="1" max-value="1" min-value="0" origin="477, 36" round-rect-radius="4" size="20, 36" transparent="true" wants-focus="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="508, 105" size="50, 11" style-no-frame="true" text-alignment="center" title="size" transparent="true"/>
+		<view back-color="KnobBody" class="CParamDisplay" frame-width="0" mouse-enabled="false" origin="520, 124" round-rect-radius="12" size="24, 24" style-no-frame="true" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view angle-range="270" angle-start="135" circle-drawing="false" class="CKnob" corona-color="Corona" corona-dash-dot="false" corona-inset="3" corona-line-cap-butt="false" corona-outline="true" control-tag="room_size" handle-color="Handle" handle-line-width="2" handle-shadow-color="HandleShadow" knob-range="120" origin="514, 118" size="36, 36" skip-handle-drawing="false" value-inset="6" wants-focus="true" wheel-inc-value="0.0015"/>
+		<view class="CTextLabel" control-tag="room_size" font="Mono11" font-color="Value" origin="510, 155" size="45, 11" style-no-frame="true" text-alignment="center" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="553, 105" size="50, 11" style-no-frame="true" text-alignment="center" title="refl" transparent="true"/>
+		<view back-color="KnobBody" class="CParamDisplay" frame-width="0" mouse-enabled="false" origin="565, 124" round-rect-radius="12" size="24, 24" style-no-frame="true" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view angle-range="270" angle-start="135" circle-drawing="false" class="CKnob" corona-color="Corona" corona-dash-dot="false" corona-inset="3" corona-line-cap-butt="false" corona-outline="true" control-tag="room_refl" handle-color="Handle" handle-line-width="2" handle-shadow-color="HandleShadow" knob-range="120" origin="559, 118" size="36, 36" skip-handle-drawing="false" value-inset="6" wants-focus="true" wheel-inc-value="0.0015"/>
+		<view class="CTextLabel" control-tag="room_refl" font="Mono11" font-color="Value" origin="555, 155" size="45, 11" style-no-frame="true" text-alignment="center" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="463, 105" size="50, 11" style-no-frame="true" text-alignment="center" title="low pass" transparent="true"/>
+		<view boxfill-color="KnobBody" boxframe-color="FrameStroke" checkmark-color="Handle" class="CCheckBox" control-tag="room_rvblp" default-value="1" draw-crossbox="false" font="Mono25" font-color="Value" frame-width="1" max-value="1" min-value="0" origin="477, 118" round-rect-radius="4" size="20, 36" transparent="true" wants-focus="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="508, 187" size="50, 11" style-no-frame="true" text-alignment="center" title="delay" transparent="true"/>
+		<view back-color="KnobBody" class="CParamDisplay" frame-width="0" mouse-enabled="false" origin="520, 206" round-rect-radius="12" size="24, 24" style-no-frame="true" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view angle-range="270" angle-start="135" circle-drawing="false" class="CKnob" corona-color="Corona" corona-dash-dot="false" corona-inset="3" corona-line-cap-butt="false" corona-outline="true" control-tag="room_delay" handle-color="Handle" handle-line-width="2" handle-shadow-color="HandleShadow" knob-range="120" origin="514, 200" size="36, 36" skip-handle-drawing="false" value-inset="6" wants-focus="true" wheel-inc-value="0.0015"/>
+		<view class="CTextLabel" control-tag="room_delay" font="Mono11" font-color="Value" origin="510, 237" size="45, 11" style-no-frame="true" text-alignment="center" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="553, 187" size="50, 11" style-no-frame="true" text-alignment="center" title="feedback" transparent="true"/>
+		<view back-color="KnobBody" class="CParamDisplay" frame-width="0" mouse-enabled="false" origin="565, 206" round-rect-radius="12" size="24, 24" style-no-frame="true" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view angle-range="270" angle-start="135" circle-drawing="false" class="CKnob" corona-color="Corona" corona-dash-dot="false" corona-inset="3" corona-line-cap-butt="false" corona-outline="true" control-tag="room_feedback" handle-color="Handle" handle-line-width="2" handle-shadow-color="HandleShadow" knob-range="120" origin="559, 200" size="36, 36" skip-handle-drawing="false" value-inset="6" wants-focus="true" wheel-inc-value="0.0015"/>
+		<view class="CTextLabel" control-tag="room_feedback" font="Mono11" font-color="Value" origin="555, 237" size="45, 11" style-no-frame="true" text-alignment="center" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="463, 187" size="50, 11" style-no-frame="true" text-alignment="center" title="low pass" transparent="true"/>
+		<view boxfill-color="KnobBody" boxframe-color="FrameStroke" checkmark-color="Handle" class="CCheckBox" control-tag="room_dlylp" default-value="1" draw-crossbox="false" font="Mono25" font-color="Value" frame-width="1" max-value="1" min-value="0" origin="477, 200" round-rect-radius="4" size="20, 36" transparent="true" wants-focus="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="598, 187" size="50, 11" style-no-frame="true" text-alignment="center" title="left" transparent="true"/>
+		<view back-color="KnobBody" class="CParamDisplay" frame-width="0" mouse-enabled="false" origin="610, 206" round-rect-radius="12" size="24, 24" style-no-frame="true" style-no-text="true" style-round-rect="true" transparent="false"/>
+		<view angle-range="270" angle-start="135" circle-drawing="false" class="CKnob" corona-color="Corona" corona-dash-dot="false" corona-inset="3" corona-line-cap-butt="false" corona-outline="true" control-tag="room_left" handle-color="Handle" handle-line-width="2" handle-shadow-color="HandleShadow" knob-range="120" origin="604, 200" size="36, 36" skip-handle-drawing="false" value-inset="6" wants-focus="true" wheel-inc-value="0.0015"/>
+		<view class="CTextLabel" control-tag="room_left" font="Mono11" font-color="Value" origin="600, 237" size="45, 11" style-no-frame="true" text-alignment="center" transparent="true"/>
+		<view class="CTextLabel" font="Mono16" font-color="Title" mouse-enabled="false" origin="523, 19" size="125, 20" style-no-frame="true" text-alignment="left" title="GoldSrc DSP" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="~ WhiteCColor" mouse-enabled="false" origin="523, 40" size="125, 12" style-no-frame="true" text-alignment="left" title="by TheEVolk &amp; JPEG" transparent="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="4, 13" size="128, 11" style-no-frame="true" text-alignment="left" title="sample rate" transparent="true"/>
+		<view back-color="FieldFill" class="COptionMenu" control-tag="sample_rate" font="Mono11" font-color="Value" frame-color="FrameStroke" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="4, 26" round-rect-radius="4" size="128, 20" style-round-rect="true" text-alignment="center" transparent="false" wants-focus="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="4, 53" size="128, 11" style-no-frame="true" text-alignment="left" title="channels" transparent="true"/>
+		<view back-color="FieldFill" class="COptionMenu" control-tag="game_mono" font="Mono11" font-color="Value" frame-color="FrameStroke" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="4, 66" round-rect-radius="4" size="128, 20" style-round-rect="true" text-alignment="center" transparent="false" wants-focus="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="4, 93" size="128, 11" style-no-frame="true" text-alignment="left" title="bit depth" transparent="true"/>
+		<view back-color="FieldFill" class="COptionMenu" control-tag="bit_depth" font="Mono11" font-color="Value" frame-color="FrameStroke" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="4, 106" round-rect-radius="4" size="128, 20" style-round-rect="true" text-alignment="center" transparent="false" wants-focus="true"/>
+		<view boxfill-color="KnobBody" boxframe-color="FrameStroke" checkmark-color="Handle" class="CCheckBox" control-tag="dither" default-value="0" draw-crossbox="false" font="Mono11" font-color="Value" frame-width="1" max-value="1" min-value="0" origin="4, 132" round-rect-radius="4" size="128, 20" title="dither" transparent="true" wants-focus="true"/>
+		<view boxfill-color="KnobBody" boxframe-color="FrameStroke" checkmark-color="Handle" class="CCheckBox" control-tag="hl_alpha" default-value="0" draw-crossbox="false" font="Mono11" font-color="Value" frame-width="1" max-value="1" min-value="0" origin="4, 158" round-rect-radius="4" size="128, 20" title="HL Alpha" transparent="true" wants-focus="true"/>
+		<view class="CTextLabel" font="Mono10" font-color="Label" mouse-enabled="false" origin="4, 184" size="128, 11" style-no-frame="true" text-alignment="left" title="room type" transparent="true"/>
+		<view back-color="FieldFill" class="COptionMenu" control-tag="preset" font="Mono11" font-color="Value" frame-color="FrameStroke" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="4, 197" round-rect-radius="4" size="128, 20" style-round-rect="true" text-alignment="center" transparent="false" wants-focus="true"/>
+		<view class="CControl" control-tag="preset" custom-view-name="hl_pager" origin="4, 219" size="128, 20"/>
+	</template>
+	<bitmaps>
+		<bitmap name="p00" path="00.png"/>
+		<bitmap name="p01" path="01.png"/>
+		<bitmap name="p02" path="02.png"/>
+		<bitmap name="p03" path="03.png"/>
+		<bitmap name="p04" path="04.png"/>
+		<bitmap name="p05" path="05.png"/>
+		<bitmap name="p06" path="06.png"/>
+		<bitmap name="p07" path="07.png"/>
+		<bitmap name="p08" path="08.png"/>
+		<bitmap name="p09" path="09.png"/>
+		<bitmap name="p10" path="10.png"/>
+		<bitmap name="p11" path="11.png"/>
+		<bitmap name="p12" path="12.png"/>
+		<bitmap name="p13" path="13.png"/>
+		<bitmap name="p14" path="14.png"/>
+		<bitmap name="p15" path="15.png"/>
+		<bitmap name="p16" path="16.png"/>
+		<bitmap name="p17" path="17.png"/>
+		<bitmap name="p18" path="18.png"/>
+		<bitmap name="p19" path="19.png"/>
+		<bitmap name="p20" path="20.png"/>
+		<bitmap name="p21" path="21.png"/>
+		<bitmap name="p22" path="22.png"/>
+		<bitmap name="p23" path="23.png"/>
+		<bitmap name="p24" path="24.png"/>
+		<bitmap name="p25" path="25.png"/>
+		<bitmap name="p26" path="26.png"/>
+		<bitmap name="p27" path="27.png"/>
+		<bitmap name="p28" path="28.png"/>
+	</bitmaps>
+	<control-tags>
+		<control-tag name="room_lp" tag="0"/>
+		<control-tag name="room_mod" tag="1"/>
+		<control-tag name="room_size" tag="2"/>
+		<control-tag name="room_refl" tag="3"/>
+		<control-tag name="room_rvblp" tag="4"/>
+		<control-tag name="room_delay" tag="5"/>
+		<control-tag name="room_feedback" tag="6"/>
+		<control-tag name="room_dlylp" tag="7"/>
+		<control-tag name="room_left" tag="8"/>
+		<control-tag name="preset" tag="9"/>
+		<control-tag name="sample_rate" tag="10"/>
+		<control-tag name="game_mono" tag="11"/>
+		<control-tag name="hl_alpha" tag="12"/>
+		<control-tag name="bit_depth" tag="13"/>
+		<control-tag name="dither" tag="14"/>
+	</control-tags>
+</vstgui-ui-description>

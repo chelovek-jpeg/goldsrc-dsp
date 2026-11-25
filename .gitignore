@@ -1,0 +1,14 @@
+# The Steinberg VST3 SDK is not redistributed here: it is a plain git checkout of
+# https://github.com/steinbergmedia/vst3sdk, and CMakeLists.txt expects it in this folder. See README.
+/vst3sdk/
+
+# Build output: the CMake tree, the solution it generates and the finished bundle.
+/cpp/build/
+/cpp/build.stale-state/
+/goldsrc_dsp*.vst3/
+
+# Visual Studio per-user state.
+.vs/
+*.suo
+*.user
+CMakeUserPresets.json
