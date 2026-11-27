@@ -15,8 +15,6 @@ come from the engine's own tables rather than from a generic reverb model.
 
 ![The editor on the "21: Big: 2" room](scr2.png)
 
-![The editor on the "19: Concrete: Large" room](scr3.png)
-
 ## Fork of hl-dsp-vst
 
 This project is a fork of [hl-dsp-vst](https://gitlab.com/elektrovolk232/hl-dsp-vst), the Rust VST3
@@ -33,6 +31,8 @@ https://github.com/fwgs/xash3d-fwgs); no code of theirs is in the source path, a
 `hw.dll`. The Alpha path is translated stage by stage from the re-ALPHA decompilation
 (https://github.com/BlackShadow/re-ALPHA), a tree that declares no license of its own and whose files carry Valve's
 proprietary header - a description of `enginegl.exe`, not licensed engine source.
+
+![The editor on the "19: Concrete: Large" room](scr3.png)
 
 ## Building
 
