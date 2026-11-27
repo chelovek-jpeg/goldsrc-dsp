@@ -8,16 +8,22 @@ Both tables are compiled in: the one Half-Life ships with and the older one from
 selected by the "HL Alpha 0.52" switch, which also switches the resampler (if a non-native sample rate is selected).
 The 29 rows are the rooms in engine index order, from "00: Off" to "28: Weirdo: 3".
 
+## Installing
+
+1. Unzip `goldsrc_dsp.zip` (right-click it, then extract all).
+2. Move the `goldsrc_dsp.vst3` folder into `C:\Program Files\Common Files\VST3` (Windows asks for admin rights to put it there).
+3. Open your DAW and rescan plugins.
+
 ## Fork of hl-dsp-vst
 
 This project is a fork of [hl-dsp-vst](https://gitlab.com/elektrovolk232/hl-dsp-vst), the Rust VST3
 plug-in of the same engine by TheEVolk, which is MIT-licensed. In this fork:
 
-- the resampler of the original retail Half-Life and of Half-Life Alpha engines is added to the
-  source path, so a rate chosen in the interface is reached the way the engine reaches it.
+- the plug-in is written in C++ against the Steinberg VST3 SDK instead of Rust and nih-plug.
 - the editor UI is changed - the room picture behind the whole window,
   the left column of engine settings and the pager row over the 29 presets;
-- the plug-in is written in C++ against the Steinberg VST3 SDK instead of Rust and nih-plug.
+- the resampler of the original retail Half-Life and of Half-Life Alpha engines is added to the
+  source path, so a rate chosen in the interface is reached the way the engine reaches it.
 
 The retail path reproduces the behaviour described by Xash3D FWGS (GPL-3.0-or-later,
 https://github.com/fwgs/xash3d-fwgs); no code of theirs is in the source path, and the values come from retail
