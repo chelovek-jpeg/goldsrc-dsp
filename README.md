@@ -5,11 +5,17 @@ the `room_type (env_sound)` reverb from Half-Life.
 The rows are the engine's preset indices, and the reverb and delay values
 come from the engine's own tables rather than from a generic reverb model.
 
+![The editor on the "26: Weirdo: 1" room](scr1.png)
+
 ## Installing
 
 1. Unzip `goldsrc_dsp.zip` (right-click it, then extract all).
 2. Move the `goldsrc_dsp.vst3` folder into `C:\Program Files\Common Files\VST3` (Windows asks for admin rights to put it there).
 3. Open your DAW and rescan plugins.
+
+![The editor on the "21: Big: 2" room](scr2.png)
+
+![The editor on the "19: Concrete: Large" room](scr3.png)
 
 ## Fork of hl-dsp-vst
 
