@@ -11,7 +11,7 @@
 BEGIN_FACTORY_DEF(stringCompanyName, stringCompanyWeb, stringCompanyEmail, 2)
 
 DEF_CLASS(hldsp::kHLRoomProcessorUID, Steinberg::PClassInfo::kManyInstances, kVstAudioEffectClass,
-          stringPluginName, Steinberg::Vst::kDistributable, "Fx|Tools", FULL_VERSION_STR,
+          stringPluginName, Steinberg::Vst::kDistributable, "Fx|Reverb", FULL_VERSION_STR,
           kVstVersionString, hldsp::HLRoomProcessor::createInstance, nullptr)
 
 DEF_CLASS(hldsp::kHLRoomControllerUID, Steinberg::PClassInfo::kManyInstances,
