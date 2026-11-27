@@ -8,8 +8,9 @@ namespace hldsp {
 
 size_t paint_samples(double sec, double sample_rate)
 {
-    // The engine's own multiply: it truncates sec * (grid rate / SOUND_PAINT_STEPS), and that division
-    // is exact (22050 / 2 = 11025), so a time landing on a whole paint step truncates the same way here.
+    // The engine's own multiply: it truncates sec at half the grid rate and doubles the count back
+    // (hw.dll.c:447801,447842,447901,447973), and that halving is exact (22050 / 2 = 11025), so a time
+    // landing on a whole paint step truncates the same way here.
     const double paint_rate = sample_rate / static_cast<double>(kPaintSteps);
     return static_cast<size_t>(sec * paint_rate) * static_cast<size_t>(kPaintSteps);
 }
@@ -38,7 +39,7 @@ void DelayLine::reconfigure_delay_sec(float delay_sec, float max_delay, float sa
     const size_t samples = std::min(paint_samples(d, sample_rate), len - 1);
     const size_t output = (input_ptr + len - samples) % len;
 
-    if (delay_samples == 0) { // DLY_Init:311-312 arms a fresh line directly
+    if (delay_samples == 0) { // a fresh line is armed directly: hw.dll.c:447843, :447974
         delay_samples = samples;
         output_ptr = output;
         xfade = 0;

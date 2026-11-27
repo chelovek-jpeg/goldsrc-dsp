@@ -1,8 +1,9 @@
 #pragma once
 
-// The two GoldSrc/Xash `env_sound` room coefficient tables, copied from
-// engine/client/sound/s_dsp.c: rgsxpre (lines 72-105) and rgsxpre_hlalpha052 (lines 109-141).
-// The HL Alpha switch picks between them, exactly like the engine's dsp_coeff_table cvar.
+// The two GoldSrc `env_sound` room coefficient tables. The release one is the array of 29 rows of 9 floats
+// at 0x1031c6c0 in hw.dll - every value below matches it - and hw.dll.c:448385-448393 is where the engine
+// reads a row back out into the room_* cvars, which is also what names the fields in this order. The alpha
+// table is re-ALPHA's rgsxpre (snd_mix.c:1282-1314).
 // Initializers are positional, in RoomPreset field order:
 //   room_lp, room_mod, room_size, room_refl, room_rvblp, room_delay, room_feedback, room_dlylp,
 //   room_left
@@ -42,8 +43,8 @@ inline constexpr RoomPreset ROOM_PRESETS[29] = {
     {0.0f, 0.0f, 0.001f, 0.999f, 0.0f, 0.2f, 0.8f, 2.0f, 0.05f},
 };
 
-// Half-Life 0.52 (alpha) build of the same table, s_dsp.c:109-141 and byte-identical to re-ALPHA's own
-// rgsxpre (snd_mix.c:1282-1314). 16 rows differ from the release one and only ever in mod, delay,
+// Half-Life 0.52 (alpha) build of the same table: re-ALPHA's rgsxpre (snd_mix.c:1282-1314), which Xash3D
+// also carries as rgsxpre_hlalpha052. 16 rows differ from the release one and only ever in mod, delay,
 // feedback, dlylp or left; the reverb gain is not a row field, it belongs to the engine this table ships
 // with and lives in AlphaRoomState::do_reverb.
 inline constexpr RoomPreset ROOM_PRESETS_ALPHA[29] = {

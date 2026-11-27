@@ -12,8 +12,8 @@ constexpr int32_t kReverbXfade = 32;
 Reverb::Reverb(float sample_rate) : sample_rate_(sample_rate) {}
 
 void Reverb::apply_preset(const RoomPreset& p) {
-    // RVB_CheckNewReverbVal:588-600 calls RVB_SetUpDly for both lines only when sxrvb_size moved: the
-    // lengths, the mod periods and the crossfade hang off that one cvar, so refl or rvblp must not
+    // RVB_CheckNewReverbVal (hw.dll.c:447946-447996) calls RVB_SetUpDly for both lines only when sxrvb_size
+    // moved: the lengths, the mod periods and the crossfade hang off that one cvar, so refl or rvblp must not
     // re-arm anything. size_prev_ is latched before the branch, like the cvar itself.
     if (p.room_size != size_prev_) {
         size_prev_ = p.room_size;
@@ -35,8 +35,8 @@ void Reverb::apply_preset(const RoomPreset& p) {
         }
     }
 
-    // RVB_CheckNewReverbVal:602-603 re-reads these two every call, changed or not. rvblp lands in the same
-    // int field (s_dsp.c:61), so like dlylp it switches at 1.0 and not at 0.
+    // hw.dll.c:447999-448002 re-reads these two every call, changed or not. rvblp lands in the lp field at
+    // dly_t+4, so like dlylp it switches at 1.0 and not at 0.
     const float feedback = std::floor(255.0f * p.room_refl) / 256.0f;
     dly_[0].delay_feedback = dly_[1].delay_feedback = feedback;
     dly_[0].lp = dly_[1].lp = static_cast<int>(p.room_rvblp) != 0;
@@ -94,7 +94,7 @@ void Reverb::process_sample(float& left, float& right, float room_size, uint32_t
     float voutm = 0.0f;
     voutm += do_reverb_one(dly_[0], vlr, rand_seed);
     voutm += do_reverb_one(dly_[1], vlr, rand_seed);
-    // s_dsp.c:703-705, the release table's wet gain.
+    // hw.dll.c:448278, the release engine's wet gain: iVar4 * 0xb >> 6.
     voutm = (11.0f * voutm) / 64.0f;
     left = clip(left + voutm);
     right = clip(right + voutm);

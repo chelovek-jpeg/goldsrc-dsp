@@ -9,33 +9,34 @@ namespace hldsp {
 // What the engine does to a recording made at the rate the switch selects, and nothing else. A band
 // limiter on its own would be a different sound; a filterless pick of a full-band block is a third.
 //
-// The rule is s_load.c:141-144, which runs Sound_Process over the whole file once:
+// The rule is S_LoadSound's stepscale test (FUN_101ff610, hw.dll.c:447487-447498), which hands the whole
+// file once to ResampleSfx (FUN_101ff3f0, hw.dll.c:447278-447374) unless the file already matches the device:
 //
-//   rate <  SOUND_DMA_SPEED  lifted up to the mixer rate by the interpolating conversion;
-//   rate == SOUND_DMA_SPEED  left alone - the stepscale 1 case, no Sound_Process runs;
-//   rate >  SOUND_DMA_SPEED  folded down to SOUND_11k by the nearest pick.
+//   rate <  shm->speed  lifted up to the mixer rate by the interpolating conversion;
+//   rate == shm->speed  left alone - stepscale is pinned to 1.0 (:447490) and the pick copies;
+//   rate >  shm->speed  folded down to the mixer rate by the nearest pick.
 //
-// sound.h:25-29 fixes SOUND_DMA_SPEED at SOUND_22k = 22050 and SOUND_11k at 11025, and
-// Sound_ResampleInternal sets stepscale = (double)inrate / outrate (snd_utils.c:381) before choosing
-// between the two primitives this file calls a GridHop:
+// ResampleSfx sets stepscale = (float)inrate / shm->speed (:447299) where shm->speed is the mixer rate,
+// `*(int *)(DAT_10530ca4 + 0x20)` - 11025 painted onto a 22050 DMA grid - before choosing between the two
+// primitives this file calls a GridHop:
 //
-//  - going down it picks the nearest source sample, data[(int)(stepscale * i)]
-//    (snd_utils.c:196-243 SOUND_CONVERTDOWNSAMPLE_BOILERPLATE). There is no anti-alias filter at all,
-//    so everything above the target Nyquist mirrors into the band instead of being removed; that is
+//  - going down it picks the nearest source sample, srcsample = samplefrac >> 8 with
+//    fracstep = (int)(stepscale * 256.0f) (:447343, loop :447355-447371). There is no anti-alias filter at
+//    all, so everything above the target Nyquist mirrors into the band instead of being removed; that is
 //    the character of a 44 kHz recording in this engine, and the fold only ever happens here.
 //  - going up it blends the two samples the fractional position falls between,
-//    acc = data[(int)j] + (data[(int)j + 1] - data[(int)j]) * (j - (int)j)
-//    (snd_utils.c:249-323 SOUND_CONVERTUPSAMPLE_BOILERPLATE), which is also what the mixer does to a
-//    cache below its rate (s_mix.c:211 rate = cache->rate / out_rate, :230 upsampled, :76-111 the
-//    Lerp kernels).
+//    acc = data[(int)j] + (data[(int)j + 1] - data[(int)j]) * (j - (int)j). ResampleSfx itself has no
+//    interpolating branch - the loop above repeats a sample while the fraction stays inside it - so this
+//    ramp is the mixer's own doubling, which writes the next DMA sample as (a + b) >> 1 exactly between two
+//    painted ones (hw.dll.c:448925-448938): a 2:1 lift, and the only lift the room ever sees a source by.
 //
 // Half-Life 0.52 has one rule instead of three, and it is the same in both directions. ResampleSfx
 // (re-ALPHA snd_mem.c:198-251) walks the whole file once at load with stepscale = (float)inrate /
 // shm->speed, where shm->speed is SND_SPEED = 11025 (snd_win.c:31), and takes
 // srcsample = samplefrac >> 8 with fracstep = (int)(stepscale * 256.0f) - the nearest source sample,
 // the pick above, with no interpolating branch to reach. Nothing else converts: the paint functions add
-// a cache to the mix with ch->pos += count (snd_mix.c:54,132) and there is no SOUND_PAINT_STEPS, so the
-// paintbuffer SX_RoomProcess is handed (snd_mix.c:410) already is a stream of shm->speed samples, which
+// a cache to the mix with ch->pos += count (snd_mix.c:54,132) and nothing doubles it onto a wider grid,
+// so the paintbuffer SX_RoomProcess is handed (snd_mix.c:410) already is a stream of shm->speed samples, which
 // makes 11025 both the fold target and the grid the room steps on. kAlphaMixer is that engine,
 // kReleaseMixer the one described above.
 
@@ -45,13 +46,13 @@ namespace hldsp {
 //     the file the emulation stands in for was captured at that rate and physically holds nothing
 //     above its Nyquist; picking a full-band block instead would mirror a band that file never had,
 //     which is what makes every low-rate item sound like the 44 kHz fold.
-//  2. The GridHops above, following the rule the selected mixer gives: the nearest pick onto SOUND_11k
-//     for a source above the mixer rate, the 2-point ramp onto it for a source below, and the mixer's
-//     own step up to SOUND_DMA_SPEED - or, for Alpha, that first pick alone onto its 11025, in either
-//     direction. The room DSP then walks the frames this leaves - SX_RoomFX is handed num_samples *
-//     SOUND_PAINT_STEPS samples of the painted stream in the release engine (s_dsp.c) and end -
-//     paintedtime samples of the mix in Alpha's (snd_mix.c:410) - so its loops, mods and filters all
-//     advance on that mixer's grid and never on the host's.
+//  2. The GridHops above, following the rule the selected mixer gives: the nearest pick onto the mixer
+//     rate for a source above it, the 2-point ramp onto it for a source below, and the mixer's own step
+//     up to the 22050 DMA grid - or, for Alpha, that first pick alone onto its 11025, in either
+//     direction. The room DSP then walks the frames this leaves - SX_RoomProcess is handed the painted
+//     count * 2 samples of the doubled stream in the release engine (hw.dll.c:448915,448951) and
+//     end - paintedtime samples of the mix in Alpha's (snd_mix.c:410) - so its loops, mods and filters
+//     all advance on that mixer's grid and never on the host's.
 //  3. GridUp hands the room's mixer-rate stream back at the host rate. In the game this last step is
 //     SDL's resampler and not the engine's, so it is clean rather than another ramp.
 //
@@ -69,16 +70,18 @@ namespace hldsp {
 // any provisional value being emitted: GridUp's own window, whatever the hops still owe and the
 // decimator's half of a kernel, added up. The room between them steps once per frame and owes nothing.
 
-// sound.h:25 SOUND_11k, the grid every effect above the mixer rate is folded onto. In Half-Life 0.52 it
-// is the mixer rate itself, so the fold target and the room's clock are the same number.
+// shm->speed, the rate ResampleSfx divides by (hw.dll.c:447299) and the grid the mixer paints on, which is
+// also what the room is clocked by below 22 kHz. In Half-Life 0.52 it is the mixer rate itself, so the fold
+// target and the room's clock are the same number.
 constexpr double kSound11k = 11025.0;
-// sound.h:29 SOUND_DMA_SPEED = SOUND_22k, the mixer's own rate.
+// The DMA grid the paint is doubled onto, twice shm->speed.
 constexpr double kSoundDmaSpeed = 22050.0;
-// s_mix.c SOUND_PAINT_STEPS: the mixer paints at SOUND_11k and doubles every painted sample onto the
-// DMA grid by the ramp, so the room's stream moves in pairs. That is why a delay line sizes itself
-// (int)(sec * SOUND_11k) * SOUND_PAINT_STEPS (s_dsp.c:359,469,558) and never (int)(sec * 22050): a
-// 30 ms delay is 660 grid samples for the engine and 661 for that second formula. Alpha has no such
-// step - it mixes at shm->speed directly - so its room lengths are (int)(sec * 11025) once over.
+// The mixer paints on the 11025 grid and doubles every painted sample onto the DMA grid by the ramp
+// (hw.dll.c:448925-448938), and SX_RoomProcess is then handed the doubled count (:448951), so the room's
+// stream moves in pairs. That is why a delay line sizes itself (int)(sec * 11025) * 2
+// (hw.dll.c:447801,447842,447901,447973) and never (int)(sec * 22050): a 30 ms delay is 660 grid samples
+// for the engine and 661 for that second formula. Alpha has no such step - it mixes at shm->speed directly
+// - so its room lengths are (int)(sec * 11025) once over.
 constexpr int64_t kPaintSteps = 2;
 // Half-width of both sinc kernels in grid samples: 16 grid periods, so the transition band stays a
 // fixed fraction of the grid rate whatever the host rate is (the accepted SoX-parity geometry).
@@ -151,7 +154,8 @@ private:
     // The value of output index k. -1 when the input it points at has not arrived; 0 for an exact
     // single sample (a pick, or a blend position that lands on one); 1 for a blend; 2 for a blend
     // whose neighbour is still owed, which is the value the engine itself falls back to at the end of
-    // a cache (s_mix.c:252,270) - feed() treats it as "not yet".
+    // a cache - the mixer's ramp reads a neighbour only where it has one to read (hw.dll.c:448931,
+    // :448935) - feed() treats it as "not yet".
     int value_at(int64_t k, float* out_l, float* out_r) const;
     // Drops inputs no later output can read, clamped to what has actually been fed.
     void trim(int64_t keep);
@@ -200,9 +204,9 @@ private:
 // way back to the host.
 class GameBandLimit {
 public:
-    // host_rate is the block the plugin is given, source_rate the rate the switch selects: one of
-    // sound.h's three source rates, or 0 for the native item, which converts nothing and leaves every
-    // stage bypassed. mixer decides stage 2 and the grid stage 3 reads back from.
+    // host_rate is the block the plugin is given, source_rate the rate the switch selects: one of the
+    // engine's three source rates 44100/22050/11025, or 0 for the native item, which converts nothing and
+    // leaves every stage bypassed. mixer decides stage 2 and the grid stage 3 reads back from.
     void configure(double host_rate, double source_rate, const MixerRule& mixer);
     // True for the native item: the caller runs the chain on the host block itself, at the host clock.
     bool passthrough() const { return passthrough_; }
@@ -210,9 +214,9 @@ public:
     // Host block to the recording's own grid. Only the frames whose window is complete are emitted;
     // never more than n + 1.
     int push(const float* in_l, const float* in_r, int n, float* out_l, float* out_r);
-    // That grid onto the stream SX_RoomFX is handed: the selected rule's fold or lift, then the mixer's
-    // own step up to its rate. The room walks the frames this returns, one chain step per frame. Never
-    // more than n * SOUND_DMA_SPEED / source_rate + 2.
+    // That grid onto the stream SX_RoomProcess is handed (hw.dll.c:448921,448951): the selected rule's
+    // fold or lift, then the mixer's own step up to its rate. The room walks the frames this returns,
+    // one chain step per frame. Never more than n * 22050 / source_rate + 2.
     int run_hops(const float* in_l, const float* in_r, int n, float* out_l, float* out_r);
     // The room's DMA stream back to exactly n host samples, delay() host samples behind the input.
     void pull(const float* frames_l, const float* frames_r, int frames, float* out_l, float* out_r,

@@ -4,10 +4,10 @@
 
 namespace hldsp {
 
-// The editor's preset row: the 29 rooms of s_dsp.c:rgsxpre, in engine index order, named after the
-// comments that tag the rows. The labels are compiled in, so the plug-in needs no preset files; the
-// coefficients are read from ROOM_PRESETS or ROOM_PRESETS_ALPHA, whichever table is selected, just
-// like the engine's `ptable` pointer (s_dsp.c:144).
+// The editor's preset row: the 29 rooms of the engine's rgsxpre table, in engine index order, named after
+// the comments that tag the rows. The labels are compiled in, so the plug-in needs no preset files; the
+// coefficients are read from ROOM_PRESETS or ROOM_PRESETS_ALPHA, whichever table is selected, just as the
+// engine indexes its own by room_type: &DAT_1031c6c0 + index * 0x24 (hw.dll.c:448382-448393).
 inline constexpr std::array<const char*, 29> FACTORY_PRESET_NAMES = {{
     "00: Off",  "01: Generic",       "02: Metal: Small",   "03: Metal: Medium",
     "04: Metal: Large", "05: Tunnel: Small",  "06: Tunnel: Medium", "07: Tunnel: Large",

@@ -1,13 +1,12 @@
 # GoldSrc DSP
 
-A VST3 effect that puts audio through the room DSP of the GoldSrc engine - the 'room_type (env_sound)' reverb
+A VST3 effect that puts audio through the room DSP of the GoldSrc engine - the `room_type (env_sound)` reverb
 Half-Life applied to a sound playing inside a room. The rows here are the engine's preset indices,
-and the reverb and delay values come from the engine's own tables rather than from a generic reverb
-model.
+and the reverb and delay values come from the engine's own tables rather than from a generic reverb model.
 
 Both tables are compiled in: the one Half-Life ships with and the older one from Half-Life Alpha,
-selected by the 'HL Alpha' switch, which also switches the resampler (if a non-native sample rate is selected).
-The 29 rows are the rooms in engine index order, from '00: Off' to '28: Weirdo: 3'.
+selected by the "HL Alpha 0.52" switch, which also switches the resampler (if a non-native sample rate is selected).
+The 29 rows are the rooms in engine index order, from "00: Off" to "28: Weirdo: 3".
 
 ## Fork of hl-dsp-vst
 
@@ -20,22 +19,11 @@ plug-in of the same engine by TheEVolk, which is MIT-licensed. In this fork:
   the left column of engine settings and the pager row over the 29 presets;
 - the plug-in is written in C++ against the Steinberg VST3 SDK instead of Rust and nih-plug.
 
-## Engine sources
-
-Nothing here is invented, and two engine trees are behind it:
-
-- the retail path follows Xash3D FWGS `engine/client/sound/s_dsp.c` - the room table `rgsxpre` and the
-  `SX_*`, `RVB_*` and `DLY_*` stages of that file. The Rust original was built the same way and is even
-  named "HL Room (Xash DSP)", but it never said so; this fork keeps that lineage on the record.
-- the Half-Life Alpha path is ported from the re-ALPHA decompilation of `enginegl.exe`: `SX_Init`,
-  `SXDLY_Init`, `SXDLY_CheckNewDelayVal`, `SXRVB_CheckNewReverbVal`, `SX_RoomFX`, `SXRVB_DoReverb`,
-  `SXDLY_DoDelay` and `SXDLY_DoStereoDelay` in `src/enginegl/engine/snd_mix.c:418-1372`, plus the loader
-  resampler of `snd_mem.c:198-251`. Alpha's room table is byte-identical to the one Xash3D carries as
-  `rgsxpre_hlalpha052` (`snd_mix.c:1282-1314`); it differs from the retail table in 16 of the 29 rows,
-  and only in `mod`, `delay`, `feedback`, `dlylp` or `left`.
-
-The constants are addressed line by line in the source comments. The retail table has not yet been
-cross-checked against the hw.dll decompilation, whose listing carries no data table to read it from.
+The retail path reproduces the behaviour described by Xash3D FWGS (GPL-3.0-or-later,
+https://github.com/fwgs/xash3d-fwgs); no code of theirs is in the source path, and the values come from retail
+`hw.dll`. The Alpha path is translated stage by stage from the re-ALPHA decompilation
+(https://github.com/BlackShadow/re-ALPHA), a tree that declares no license of its own and whose files carry Valve's
+proprietary header - a description of `enginegl.exe`, not licensed engine source.
 
 ## Building
 

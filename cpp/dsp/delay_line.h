@@ -32,8 +32,8 @@ struct DelayLine {
     void advance();
 };
 
-// s_dsp.c:359,469,558,566: a room time is truncated at the paint rate and doubled back onto the grid
-// the room runs on, so a line length is always an even count of grid samples rather than a rounded
+// hw.dll.c:447801,447842,447901,447973: a room time is truncated at the paint rate and doubled back onto
+// the grid the room runs on, so a line length is always an even count of grid samples rather than a rounded
 // one: (int)(0.03 * 11025) * 2 is 660 where (int)(0.03 * 22050) gives 661.
 size_t paint_samples(double sec, double sample_rate);
 

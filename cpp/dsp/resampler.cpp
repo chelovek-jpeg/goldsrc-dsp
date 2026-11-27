@@ -92,11 +92,13 @@ void GridHop::configure(double in_rate, double out_rate, bool ramp_up)
 {
     in_rate_ = in_rate;
     out_rate_ = out_rate;
-    // snd_utils.c:381: stepscale = (double)inrate / outrate, for both directions.
+    // ResampleSfx: stepscale = (float)inrate / shm->speed (hw.dll.c:447299), and this is that ratio read
+    // the same way in both directions.
     step_ = in_rate / out_rate;
     // Going up is the 2-point ramp, going down the nearest pick; equal rates is the engine's
-    // stepscale 1 case, which copies and is filtered out by the caller instead. Alpha's rule has no
-    // ramp to reach, so its lift onto shm->speed is the same pick its fold is (snd_mem.c:235-249).
+    // stepscale 1 case, which copies (hw.dll.c:447321) and is filtered out by the caller instead.
+    // Alpha's rule has no ramp to reach, so its lift onto shm->speed is the same pick its fold is
+    // (snd_mem.c:235-249).
     blend_ = ramp_up && out_rate > in_rate;
     reset();
 }
@@ -123,25 +125,24 @@ int GridHop::value_at(int64_t k, float* out_l, float* out_r) const
     const double frac = pos - static_cast<double>(here);
     if (!blend_ || frac == 0.0)
     {
-        // SOUND_CONVERTDOWNSAMPLE_BOILERPLATE: data[(int)(stepscale * i)]. The index repeats while
-        // j stays inside one integer, which is the mirror-producing pick Quake's ResampleSfx makes;
-        // nothing is averaged or filtered first.
+        // ResampleSfx: srcsample = samplefrac >> 8 with samplefrac += (int)(stepscale * 256.0f)
+        // (hw.dll.c:447343, loop :447355-447371). The index repeats while j stays inside one integer,
+        // which is the mirror-producing pick the engine makes; nothing is averaged or filtered first.
         *out_l = in_l_[at];
         *out_r = in_r_[at];
         return 0;
     }
     if (at + 1 >= count)
     {
-        // SOUND_CONVERTUPSAMPLE_BOILERPLATE wants data[(int)j + 1]. The mixer only has that
-        // neighbour while the cache holds one more sample (s_mix.c:252) and mixes the position
-        // nearest when it does not (s_mix.c:270); a held-back value here would have to be corrected
-        // later, so feed() treats 2 as "not yet".
+        // The ramp wants data[(int)j + 1]. The mixer's doubling only reads that neighbour where the
+        // painted stream still holds one (hw.dll.c:448931, :448935); a held-back value here would have
+        // to be corrected later, so feed() treats 2 as "not yet".
         *out_l = in_l_[at];
         *out_r = in_r_[at];
         return 2;
     }
-    // acc = data[j] + (data[j + 1] - data[j]) * (j - (int)j), the same ramp the mixer's Lerp kernels
-    // walk with offset_frac += rate_scale; sample_idx += (uint)offset_frac (s_mix.c:76-111).
+    // acc = data[j] + (data[j + 1] - data[j]) * (j - (int)j), the same ramp the mixer's doubling writes
+    // as (a + b) >> 1 exactly between two painted samples (hw.dll.c:448925-448938).
     *out_l = static_cast<float>(in_l_[at] + (static_cast<double>(in_l_[at + 1]) - in_l_[at]) * frac);
     *out_r = static_cast<float>(in_r_[at] + (static_cast<double>(in_r_[at + 1]) - in_r_[at]) * frac);
     return 1;
@@ -373,23 +374,26 @@ void GameBandLimit::configure(double host_rate, double source_rate, const MixerR
     double cache = mixer.speed;
     if (grid > mixer.speed)
     {
-        // s_load.c:143: above the mixer rate the file is folded onto SOUND_11k by the nearest pick,
-        // with no anti-alias filter in front of it. This is the only place that fold happens, and for
-        // Alpha - whose mixer rate is that same SOUND_11k - it is the only conversion there is.
+        // ResampleSfx: above the paint rate the file is folded onto shm->speed = 11025 by the nearest pick
+        // (hw.dll.c:447299, :447343, loop :447355-447371) with no anti-alias filter in front of it. This is
+        // the only place that fold happens, and for Alpha - whose mixer rate is that same 11025 - it is the
+        // only conversion there is.
         hops_.emplace_back();
         hops_.back().configure(grid, kSound11k, false);
         cache = kSound11k;
     }
     else if (grid < mixer.speed)
     {
-        // s_load.c:141: below it the file is lifted to the mixer rate, by the 2-point ramp where the
-        // engine has one and by the same pick where it does not (snd_mem.c:235-249).
+        // Below it the file is lifted to the mixer rate - S_LoadSound converts anything that is not already
+        // the device's own rate (hw.dll.c:447487-447498) - by the 2-point ramp where the engine has one and
+        // by the same pick where it does not (snd_mem.c:235-249).
         hops_.emplace_back();
         hops_.back().configure(grid, mixer.speed, mixer.ramp_up);
     }
     if (cache < mixer.speed)
     {
-        // s_mix.c:211: the mixer steps the cache it holds up to its own rate, same primitive.
+        // The mixer steps the cache it holds up to its own rate by the same ramp: the painted stream is
+        // doubled onto the DMA grid sample by sample (hw.dll.c:448925-448938).
         hops_.emplace_back();
         hops_.back().configure(cache, mixer.speed, mixer.ramp_up);
     }

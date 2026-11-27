@@ -48,9 +48,11 @@ void HLRoomProcessor::rebuild(float host_rate)
 {
     // The room is handed the mixer's own stream, so for every emulated rate its loops, mods and filters
     // are clocked by that mixer's grid and never by the host: room times are DMA-grid seconds. The
-    // release engine paints at SOUND_11k and doubles each painted sample onto sound.h:29
-    // SOUND_DMA_SPEED = SOUND_22k = 22050, which is what SX_RoomFX walks (s_dsp.c hands it num_samples *
-    // SOUND_PAINT_STEPS of them); Half-Life 0.52 opens its device at snd_win.c:31 SND_SPEED = 11025 and
+    // release engine paints at the device's shm->speed = 11025 and doubles each painted sample onto the
+    // 22050 DMA grid by (a + b) >> 1 (hw.dll.c:448925-448938), which is the stream the room walks when the
+    // engine takes that doubled pass (:448951 hands SX_RoomProcess the painted count * 2, while the other
+    // pass gives it the undiscounted count at :448921); Half-Life 0.52 opens its device at snd_win.c:31
+    // SND_SPEED = 11025 and
     // hands SX_RoomProcess end - paintedtime samples of that mix (snd_mix.c:410), with no doubling step
     // in between. Which of the two the switch selects is chain_clock()'s answer. What the host rate
     // decides is then only the two adapters around the chain - the block coming onto the grid and the
@@ -145,9 +147,9 @@ tresult PLUGIN_API HLRoomProcessor::process(Vst::ProcessData& data)
             if (id == kSampleRateTag)
             {
                 // Between the three emulated rates this moves only the stages band_ runs, since they all
-                // hand the room the same mixer grid - SOUND_DMA_SPEED, or SND_SPEED with HL Alpha. Picking
-                // native additionally moves the chain onto the host clock; apply_band_rate() does
-                // whichever of the two the crossing asks for.
+                // hand the room the same 22050 mixer grid, or 11025 with HL Alpha. Picking native
+                // additionally moves the chain onto the host clock; apply_band_rate() does whichever of
+                // the two the crossing asks for.
                 sample_rate_ = game_index(static_cast<float>(value), kSampleRateCount);
                 apply_band_rate(host_rate);
             }
@@ -276,15 +278,15 @@ tresult PLUGIN_API HLRoomProcessor::process(Vst::ProcessData& data)
     // The emulated rates run four stages, in the order the signal really goes through them (see
     // cpp/dsp/resampler.h): the host block is put on the recording's own grid and band-limited to it, so
     // a band a real 22 or 11 kHz file never held cannot mirror; the engine's primitives run on those
-    // frames - the release engine's filterless nearest pick down to SOUND_11k, the 2-point ramp up to it
-    // for a source below, and the mixer's own step to SOUND_DMA_SPEED, or with HL Alpha one filterless
-    // pick onto its SND_SPEED = 11025 in whichever direction the file's rate lies from it - and that is
-    // where the mirrored band of a 44 kHz recording comes from; the room walks that stream, which is
-    // exactly what SX_RoomFX is handed in the engine; and the room's output is handed back at the host
-    // clock by a clean kernel, since in the game that last step is SDL's resampler rather than the
-    // engine's. The depth and the mono sum stay on the recording's grid, which is what push() returns (a
-    // copy when the host sits on that grid). The path is delay() host samples late: the picks' and
-    // blends' look-aheads added up, not a filter's.
+    // frames - the release engine's filterless nearest pick down to 11025, the 2-point ramp up to it
+    // for a source below, and the mixer's own step onto the 22050 DMA grid, or with HL Alpha one
+    // filterless pick onto its 11025 device rate in whichever direction the file's rate lies from it -
+    // and that is where the mirrored band of a 44 kHz recording comes from; the room walks that stream,
+    // which is exactly what SX_RoomProcess is handed in the engine; and the room's output is handed
+    // back at the host clock by a clean kernel, since in the game that last step is SDL's resampler
+    // rather than the engine's. The depth and the mono sum stay on the recording's grid, which is what
+    // push() returns (a copy when the host sits on that grid). The path is delay() host samples late:
+    // the picks' and blends' look-aheads added up, not a filter's.
     const int32 frames = band_.push(in0, in1, num_samples, frame_l_.data(), frame_r_.data());
     for (int32 i = 0; i < frames; i++)
         source_grid(frame_l_[i], frame_r_[i]);

@@ -35,8 +35,8 @@ public:
 private:
     // Re-allocates the chain on the clock the current rate item asks for.
     void rebuild(float host_rate);
-    // The rate the room is clocked by: the selected engine's mixer grid - SOUND_DMA_SPEED, or SND_SPEED
-    // with HL Alpha - for every emulated rate, and the host rate for native, which is the one item that
+    // The rate the room is clocked by: 22050, the release engine's DMA grid, or 11025 with HL Alpha -
+    // for every emulated rate, and the host rate for native, which is the one item that
     // converts nothing and so has no grid under the chain.
     double chain_clock(double host_rate) const;
     // Allocates the chain on that rate and re-applies the row; only called when the rate moved.

@@ -14,9 +14,9 @@ constexpr int32_t kStereoXfade = 128;
 MonoDelay::MonoDelay(float sample_rate) : sample_rate_(sample_rate) {}
 
 void MonoDelay::apply_preset(const RoomPreset& p) {
-    // DLY_CheckNewDelayVal:456-484 puts the whole rewrite - memset, new length, reset pointers and
-    // filter registers - behind sxdly_delay's FCVAR_CHANGED bit, so only a delay turn restarts the
-    // echo. Latching anything else here would have every room knob drop the line.
+    // DLY_CheckNewDelayVal (hw.dll.c:447786-447815) puts the whole rewrite - memset, new length, reset
+    // pointers and filter registers - behind the compare of sxdly_delay against its mirror (:447791), so
+    // only a delay turn restarts the echo. Latching anything else drops the line on every room knob.
     if (p.room_delay != delay_prev_) {
         delay_prev_ = p.room_delay;
         if (p.room_delay > 0.0f) {
@@ -37,10 +37,9 @@ void MonoDelay::apply_preset(const RoomPreset& p) {
         }
     }
 
-    // DLY_CheckNewDelayVal:486-487 reads both straight out of their cvars on every call. The lp one lands
-    // in an int field (dly_t:61), so the float-to-int assignment truncates: under 1.0 the filter is off,
-    // however far above zero the knob sits. Testing the raw float instead made every partial position
-    // sound like a full one.
+    // hw.dll.c:447817-447818 reads both straight out of their cvars on every call. The lp one lands in the
+    // int field at dly_t+4, so the float-to-int assignment truncates: under 1.0 the filter is off, however
+    // far above zero. Testing the raw float made every partial position sound like a full one.
     dly_.delay_feedback = std::floor(255.0f * p.room_feedback) / 256.0f;
     dly_.lp = static_cast<int>(p.room_dlylp) != 0;
 }
@@ -55,9 +54,9 @@ void MonoDelay::process_sample(float& left, float& right) {
     if (std::fabs(delay) > 1e-9f || std::fabs(left) > 1e-9f || std::fabs(right) > 1e-9f) {
         float val = clip(vlr + dly_.delay_feedback * delay);
         if (dly_.lp) {
-            // DLY_DoDelay:519-531 shifts the three registers with the *unfiltered* value first and then
-            // reads them back, so the loop carries a [1, 2, 1] / 4 average of its own input and what it
-            // stores in the line is that average, not the raw sum.
+            // DLY_DoDelay (hw.dll.c:448431-448435) shifts the three registers with the *unfiltered* value
+            // first and then reads them back, so the loop carries a [1, 2, 1] / 4 average of its own input
+            // and what it stores in the line (:448437-448438) is that average, not the raw sum.
             dly_.lp2 = dly_.lp1;
             dly_.lp1 = dly_.lp0;
             dly_.lp0 = val;
