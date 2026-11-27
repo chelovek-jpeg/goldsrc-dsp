@@ -1,12 +1,9 @@
 # GoldSrc DSP
 
-A VST3 effect that puts audio through the room DSP of the GoldSrc engine - the `room_type (env_sound)` reverb
-Half-Life applied to a sound playing inside a room. The rows here are the engine's preset indices,
-and the reverb and delay values come from the engine's own tables rather than from a generic reverb model.
-
-Both tables are compiled in: the one Half-Life ships with and the older one from Half-Life Alpha,
-selected by the "HL Alpha 0.52" switch, which also switches the resampler (if a non-native sample rate is selected).
-The 29 rows are the rooms in engine index order, from "00: Off" to "28: Weirdo: 3".
+A VST3 effect that puts audio through the room DSP and the resampler of the GoldSrc engine -
+the `room_type (env_sound)` reverb from Half-Life.
+The rows are the engine's preset indices, and the reverb and delay values
+come from the engine's own tables rather than from a generic reverb model.
 
 ## Installing
 
