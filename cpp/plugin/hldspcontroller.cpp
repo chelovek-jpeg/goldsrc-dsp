@@ -439,13 +439,14 @@ tresult PLUGIN_API HLRoomController::setComponentState(IBStream* state)
     // parameter list so the host UI shows what was loaded.
     float plain[kParamCount];
     bool found[kParamCount];
+    int preset = 0;
     int sample_rate = 0;
     int game_mono = 0;
     int hl_alpha = 0;
     int bit_depth = 0;
     int dither = 0;
-    if (!read_component_state(state, plain, found, &sample_rate, &game_mono, &hl_alpha, &bit_depth,
-                              &dither))
+    if (!read_component_state(state, plain, found, &preset, &sample_rate, &game_mono, &hl_alpha,
+                              &bit_depth, &dither))
         return kResultFalse;
 
     for (int i = 0; i < kParamCount; i++)
@@ -453,6 +454,12 @@ tresult PLUGIN_API HLRoomController::setComponentState(IBStream* state)
         if (found[i])
             setParamNormalized(i, static_cast<Vst::ParamValue>(param_normalize(i, plain[i])));
     }
+
+    // Only the parameter moves, never apply_preset: the room_* values above are the saved ones, and a
+    // row re-applied over them would drop whatever was tweaked away from the table. The popup, the
+    // pager arrows and the picture view all read this one parameter, so the row is what they show.
+    setParamNormalized(kPresetTag, item_normalized(preset,
+                                                   static_cast<int>(FACTORY_PRESET_NAMES.size())));
 
     setParamNormalized(kSampleRateTag, item_normalized(sample_rate, kSampleRateCount));
     setParamNormalized(kGameMonoTag, item_normalized(game_mono, kGameMonoCount));

@@ -48,6 +48,9 @@ private:
     std::optional<RoomDspState> state_;
     RoomPreset last_plain_{};
 
+    // The row the editor's popup stands on, kept only for getState: the controller is what turns a pick
+    // into the nine room_* values, so recording the number here changes nothing in the chain.
+    int preset_row_ = 0;
     // Index into kSampleRateRates: 0 = native, otherwise the rate the recording was made at, which is
     // what decides the conversion the selected engine runs on it.
     int sample_rate_ = 0;

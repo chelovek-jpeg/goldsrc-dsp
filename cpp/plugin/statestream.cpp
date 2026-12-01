@@ -7,14 +7,16 @@
 namespace hldsp {
 
 bool read_component_state(Steinberg::IBStream* state, float plain[kParamCount],
-                          bool found[kParamCount], int* sample_rate, int* game_mono, int* hl_alpha,
-                          int* bit_depth, int* dither) {
+                          bool found[kParamCount], int* preset, int* sample_rate, int* game_mono,
+                          int* hl_alpha, int* bit_depth, int* dither) {
     for (int i = 0; i < kParamCount; i++) {
         plain[i] = 0.0f;
         found[i] = false;
     }
     // States written before the switches existed simply have no key, and the defaults are the plain
-    // engine: native rate, stereo input, release coefficient table, bare depth grid without the dither.
+    // engine: the first row, native rate, stereo input, release coefficient table, bare depth grid
+    // without the dither.
+    *preset = 0;
     *sample_rate = 0;
     *game_mono = 0;
     *hl_alpha = 0;
@@ -52,6 +54,9 @@ bool read_component_state(Steinberg::IBStream* state, float plain[kParamCount],
     }
 
     float value = 0.0f;
+    if (plugin_state_lookup(buffer.data(), static_cast<size_t>(bytes_read), kPresetKey, &value))
+        *preset = static_cast<int>(value + 0.5f);
+    value = 0.0f;
     if (plugin_state_lookup(buffer.data(), static_cast<size_t>(bytes_read), kSampleRateKey, &value))
         *sample_rate = static_cast<int>(value + 0.5f);
     value = 0.0f;

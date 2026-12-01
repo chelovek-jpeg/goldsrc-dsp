@@ -10,6 +10,7 @@
 #include "../preset_state.h"
 #include "../resource/version.h"
 #include "hldspids.h"
+#include "presets.h"
 #include "statestream.h"
 
 using namespace Steinberg;
@@ -136,15 +137,23 @@ tresult PLUGIN_API HLRoomProcessor::process(Vst::ProcessData& data)
             if (!queue)
                 continue;
             const Vst::ParamID id = queue->getParameterId();
-            if (id >= kVstParamCount || id == kPresetTag)
-                continue; // the controller turns a preset pick into the nine room parameters
+            if (id >= kVstParamCount)
+                continue;
             const int32 count = queue->getPointCount();
             Vst::ParamValue value;
             int32 sampleOffset;
             if (count <= 0 || queue->getPoint(count - 1, sampleOffset, value) != kResultTrue)
                 continue;
 
-            if (id == kSampleRateTag)
+            if (id == kPresetTag)
+            {
+                // The controller has already turned this pick into the nine room parameters, so the row
+                // moves nothing in the chain. It is kept because getState writes the blob and some hosts
+                // persist nothing else: without it the room reloads unnamed, on the wrong picture.
+                preset_row_ = game_index(static_cast<float>(value),
+                                         static_cast<int>(FACTORY_PRESET_NAMES.size()));
+            }
+            else if (id == kSampleRateTag)
             {
                 // Between the three emulated rates this moves only the stages band_ runs, since they all
                 // hand the room the same 22050 mixer grid, or 11025 with HL Alpha. Picking native
@@ -311,13 +320,14 @@ tresult PLUGIN_API HLRoomProcessor::setState(IBStream* state)
 {
     float plain[kParamCount];
     bool found[kParamCount];
+    int preset = 0;
     int sample_rate = 0;
     int game_mono = 0;
     int hl_alpha = 0;
     int bit_depth = 0;
     int dither = 0;
-    if (!read_component_state(state, plain, found, &sample_rate, &game_mono, &hl_alpha, &bit_depth,
-                              &dither))
+    if (!read_component_state(state, plain, found, &preset, &sample_rate, &game_mono, &hl_alpha,
+                              &bit_depth, &dither))
         return kResultFalse;
 
     for (int i = 0; i < kParamCount; i++)
@@ -326,6 +336,8 @@ tresult PLUGIN_API HLRoomProcessor::setState(IBStream* state)
             params_.set_plain(i, plain[i]);
     }
 
+    if (preset < 0 || preset >= static_cast<int>(FACTORY_PRESET_NAMES.size()))
+        preset = 0;
     if (sample_rate < 0 || sample_rate >= kSampleRateCount)
         sample_rate = 0;
     if (game_mono < 0 || game_mono >= kGameMonoCount)
@@ -335,6 +347,7 @@ tresult PLUGIN_API HLRoomProcessor::setState(IBStream* state)
 
     const int alpha = hl_alpha != 0 ? 1 : 0;
     const bool table_changed = alpha != hl_alpha_;
+    preset_row_ = preset;
     sample_rate_ = sample_rate;
     game_mono_ = game_mono;
     bit_depth_ = bit_depth;
@@ -361,8 +374,8 @@ tresult PLUGIN_API HLRoomProcessor::getState(IBStream* state)
         return kResultFalse;
 
     const std::string json =
-        plugin_state_json(params_.plain_preset(), sample_rate_, game_mono_, hl_alpha_, bit_depth_,
-                          dither_, FULL_VERSION_STR);
+        plugin_state_json(params_.plain_preset(), preset_row_, sample_rate_, game_mono_, hl_alpha_,
+                          bit_depth_, dither_, FULL_VERSION_STR);
     Steinberg::int32 written = 0;
     if (state->write(const_cast<char*>(json.data()), static_cast<Steinberg::int32>(json.size()),
                      &written) != Steinberg::kResultOk ||

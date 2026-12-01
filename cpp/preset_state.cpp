@@ -30,8 +30,8 @@ std::string json_f32(float v) {
 
 } // namespace
 
-std::string plugin_state_json(const RoomPreset& p, int sample_rate, int game_mono, int hl_alpha,
-                              int bit_depth, int dither, const char* version) {
+std::string plugin_state_json(const RoomPreset& p, int preset, int sample_rate, int game_mono,
+                              int hl_alpha, int bit_depth, int dither, const char* version) {
     struct KV {
         const char* key;
         float value;
@@ -42,6 +42,7 @@ std::string plugin_state_json(const RoomPreset& p, int sample_rate, int game_mon
         {kDitherKey, static_cast<float>(dither)},
         {kGameMonoKey, static_cast<float>(game_mono)},
         {kAlphaKey, static_cast<float>(hl_alpha)},
+        {kPresetKey, static_cast<float>(preset)},
         {"room_delay", p.room_delay},
         {"room_dlylp", p.room_dlylp},
         {"room_feedback", p.room_feedback},

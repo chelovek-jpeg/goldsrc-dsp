@@ -150,6 +150,10 @@ inline constexpr const char* kBitDepthNames[kBitDepthCount] = {"native", "16 bit
 inline constexpr int kBitDepthValues[kBitDepthCount] = {0, 16, 8};
 
 // One spelling for both the state writer and the state reader.
+// The preset row is the editor's own, but its number travels in the same blob: a host that persists
+// nothing but the processor's state - FL Studio is one - otherwise restores the nine room_* values and
+// leaves the popup on row 0, so the saved picture and the saved name go missing with them.
+inline constexpr const char* kPresetKey = "preset";
 inline constexpr const char* kSampleRateKey = "sample_rate";
 inline constexpr const char* kGameMonoKey = "game_mono";
 inline constexpr const char* kAlphaKey = "hl_alpha";
