@@ -30,12 +30,19 @@ public:
                                     VSTGUI::VST3Editor* editor) override;
     Steinberg::tresult performEdit(Steinberg::Vst::ParamID id,
                                    Steinberg::Vst::ParamValue valueNormalized) override;
+    Steinberg::tresult setParamNormalized(Steinberg::Vst::ParamID tag,
+                                          Steinberg::Vst::ParamValue valueNormalized) override;
 
 private:
-    void apply_preset(int index);
+    // The row's nine values into the parameter list only: the editor's controls follow them, the
+    // host hears nothing, so a pick stays the single edit it makes.
+    void set_preset_values(int index);
 
     // Which rgsxpre table the preset row is read from: 0 release, 1 HL 0.52 alpha.
     int hl_alpha_ = 0;
+    // setComponentState restores the saved room_* values, which outrank whatever row they were
+    // tweaked away from; the row's own setParamNormalized must not re-apply the table over them.
+    bool loading_ = false;
 };
 
 } // namespace hldsp

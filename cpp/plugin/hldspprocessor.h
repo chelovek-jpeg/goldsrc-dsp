@@ -43,13 +43,19 @@ private:
     void rechain(double chain_rate);
     // Rebuilds the conversion hops for the current rate item, unless that item is already set.
     void apply_band_rate(double host_rate);
+    // Reads the current row out of the selected table into the nine room_* values, the way the
+    // engine reads a row out of rgsxpre when room_type moves. The controller does the same to its
+    // parameter list, so both sides agree on what a row means when only the row itself is replayed.
+    void apply_row();
 
     HlRoomParams params_;
     std::optional<RoomDspState> state_;
     RoomPreset last_plain_{};
 
-    // The row the editor's popup stands on, kept only for getState: the controller is what turns a pick
-    // into the nine room_* values, so recording the number here changes nothing in the chain.
+    // The row the editor's popup stands on: the preset itself. The controller publishes the nine
+    // room_* values as plain value moves, not as edits of their own, so a pick is one history entry
+    // (this row); when the host replays it - undo, redo, an automation lane - apply_row() reads the
+    // nine values back out of the table, and getState writes the row into the blob as well.
     int preset_row_ = 0;
     // Index into kSampleRateRates: 0 = native, otherwise the rate the recording was made at, which is
     // what decides the conversion the selected engine runs on it.
@@ -68,9 +74,9 @@ private:
     int dither_ = 0;
     // Advanced continuously, so the dither is not the same sequence in every block.
     uint32_t dither_seed_ = 1u;
-    // dsp_coeff_table: 0 = rgsxpre, 1 = rgsxpre_hlalpha052. The controller is the side that re-reads the
-    // row from the other table; in the processor the same switch picks the room engine that runs on it
-    // and the mixer whose grid that engine steps on and whose rule converts the source onto it.
+    // dsp_coeff_table: 0 = rgsxpre, 1 = rgsxpre_hlalpha052. Both sides re-read the row from the table
+    // the switch selects; in the processor it also picks the room engine that runs on it and the
+    // mixer whose grid that engine steps on and whose rule converts the source onto it.
     int hl_alpha_ = 0;
 
     GameBandLimit band_;

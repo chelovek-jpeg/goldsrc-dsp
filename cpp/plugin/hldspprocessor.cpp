@@ -7,6 +7,7 @@
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include "../dsp/room_dsp.h"
+#include "../factory_tables.h"
 #include "../preset_state.h"
 #include "../resource/version.h"
 #include "hldspids.h"
@@ -107,6 +108,24 @@ void HLRoomProcessor::apply_band_rate(double host_rate)
         rechain(chain_rate);
 }
 
+void HLRoomProcessor::apply_row()
+{
+    // hw.dll.c:448385-448393 reads a row of rgsxpre straight into the room_* cvars, and this is the
+    // same read on the table the current engine owns. The controller's set_preset_values() reads the
+    // row into its parameter list the same way, so a host that replays only the row moves both.
+    const RoomPreset& p =
+        (hl_alpha_ != 0 ? ROOM_PRESETS_ALPHA : ROOM_PRESETS)[static_cast<size_t>(preset_row_)];
+    params_.set_plain(HlRoomParams::kRoomLp, p.room_lp);
+    params_.set_plain(HlRoomParams::kRoomMod, p.room_mod);
+    params_.set_plain(HlRoomParams::kRoomSize, p.room_size);
+    params_.set_plain(HlRoomParams::kRoomRefl, p.room_refl);
+    params_.set_plain(HlRoomParams::kRoomRvblp, p.room_rvblp);
+    params_.set_plain(HlRoomParams::kRoomDelay, p.room_delay);
+    params_.set_plain(HlRoomParams::kRoomFeedback, p.room_feedback);
+    params_.set_plain(HlRoomParams::kRoomDlylp, p.room_dlylp);
+    params_.set_plain(HlRoomParams::kRoomLeft, p.room_left);
+}
+
 tresult PLUGIN_API HLRoomProcessor::setActive(TBool state)
 {
     if (state)
@@ -147,11 +166,19 @@ tresult PLUGIN_API HLRoomProcessor::process(Vst::ProcessData& data)
 
             if (id == kPresetTag)
             {
-                // The controller has already turned this pick into the nine room parameters, so the row
-                // moves nothing in the chain. It is kept because getState writes the blob and some hosts
-                // persist nothing else: without it the room reloads unnamed, on the wrong picture.
-                preset_row_ = game_index(static_cast<float>(value),
-                                         static_cast<int>(FACTORY_PRESET_NAMES.size()));
+                // The row is the whole preset. The controller publishes the nine values without
+                // begin/end pairs of their own, so the host keeps one edit for a pick and replays
+                // only this row on undo or redo; reading the table here is what makes that one
+                // edit enough, since the nine values follow the row and not the other way round.
+                // A host that pushes its whole parameter set on load sends the row too - there the
+                // saved room_* values stand, so only an actual move reads the table.
+                const int row = game_index(static_cast<float>(value),
+                                           static_cast<int>(FACTORY_PRESET_NAMES.size()));
+                if (row != preset_row_)
+                {
+                    preset_row_ = row;
+                    apply_row();
+                }
             }
             else if (id == kSampleRateTag)
             {
@@ -179,12 +206,11 @@ tresult PLUGIN_API HLRoomProcessor::process(Vst::ProcessData& data)
                 const int alpha = game_index(static_cast<float>(value), 2);
                 if (alpha != hl_alpha_)
                 {
-                    // The rows arrive from the controller, but the engine that reads them is a second set
-                    // of lines, filters and wet gains running on a second mixer grid, and it converts a
-                    // recording by its own rule. So this switch is not just a re-arm: rebuild() moves the
-                    // chain onto the engine's rate and rebuilds the hops it would run on those samples.
                     hl_alpha_ = alpha;
                     rebuild(static_cast<float>(host_rate));
+                    // The table under the same row just changed, so the row has to be read again,
+                    // like room_typeprev = -1 plus SX_ReloadRoomFX in the engine.
+                    apply_row();
                 }
             }
             else

@@ -385,33 +385,53 @@ VSTGUI::CView* HLRoomController::createCustomView(VSTGUI::UTF8StringPtr name,
 
 tresult HLRoomController::performEdit(Vst::ParamID id, Vst::ParamValue valueNormalized)
 {
-    if (id == kPresetTag)
-    {
-        const int index = game_index(static_cast<float>(valueNormalized),
-                                     static_cast<int>(FACTORY_PRESET_NAMES.size()));
-        // The row lives in the parameter, not in a copy of it: HL Alpha re-reads it to re-push the
-        // same row from the other table, like the engine re-reads the room_type cvar. Hosts are not
-        // obliged to play a pick back to the controller, so store it here.
-        setParamNormalized(kPresetTag, valueNormalized);
-        apply_preset(index);
-    }
-    else if (id == kAlphaTag)
-    {
-        const int alpha = game_index(static_cast<float>(valueNormalized), 2);
-        if (alpha != hl_alpha_)
-        {
-            // Flipping dsp_coeff_table makes the engine re-send the whole row from the new table
-            // (room_typeprev = -1 plus SX_ReloadRoomFX), so the re-arm happens even for the 13 rows
-            // that read the same in both tables.
-            hl_alpha_ = alpha;
-            apply_preset(game_index(static_cast<float>(getParamNormalized(kPresetTag)),
-                                    static_cast<int>(FACTORY_PRESET_NAMES.size())));
-        }
-    }
+    // Nothing but the moved control reaches the host: the row (a pick, a pager arrow) or the HL
+    // Alpha switch. The nine room values are deliberately not published here - this host turns a
+    // performEdit outside a begin/end pair into an edit of its own, so publishing them gave one pick
+    // ten history entries and undo then walked through nine no-ops before the previous row. They
+    // follow the row in this parameter list, and the processor reads them from the same table when
+    // the host replays the row, so that single entry still restores the whole room.
     return EditController::performEdit(id, valueNormalized);
 }
 
-void HLRoomController::apply_preset(int index)
+tresult HLRoomController::setParamNormalized(Vst::ParamID tag, Vst::ParamValue valueNormalized)
+{
+    // Everything that moves the row lands here: a pick in the popup, a pager arrow, and a host
+    // playing an undo or an automation lane back. The nine room values follow the row in the
+    // parameter list only - never through performEdit - so the knobs move with the picture, and the
+    // host keeps one edit (the row) instead of ten for one pick. Where those nine values actually
+    // come from on the other side is the processor's apply_row(), which reads the same table.
+    if (!loading_)
+    {
+        if (tag == kPresetTag)
+        {
+            const bool moved = valueNormalized != getParamNormalized(tag);
+            const tresult result = EditController::setParamNormalized(tag, valueNormalized);
+            if (moved)
+                set_preset_values(game_index(static_cast<float>(valueNormalized),
+                                             static_cast<int>(FACTORY_PRESET_NAMES.size())));
+            return result;
+        }
+        if (tag == kAlphaTag)
+        {
+            const int alpha = game_index(static_cast<float>(valueNormalized), 2);
+            const tresult result = EditController::setParamNormalized(tag, valueNormalized);
+            if (alpha != hl_alpha_)
+            {
+                // Flipping dsp_coeff_table makes the engine re-send the whole row from the new table
+                // (room_typeprev = -1 plus SX_ReloadRoomFX), so the row has to be read again from
+                // whichever table is now selected.
+                hl_alpha_ = alpha;
+                set_preset_values(game_index(static_cast<float>(getParamNormalized(kPresetTag)),
+                                             static_cast<int>(FACTORY_PRESET_NAMES.size())));
+            }
+            return result;
+        }
+    }
+    return EditController::setParamNormalized(tag, valueNormalized);
+}
+
+void HLRoomController::set_preset_values(int index)
 {
     const RoomPreset& p =
         (hl_alpha_ != 0 ? ROOM_PRESETS_ALPHA : ROOM_PRESETS)[static_cast<size_t>(index)];
@@ -422,15 +442,7 @@ void HLRoomController::apply_preset(int index)
                                       p.room_feedback,  p.room_dlylp,   p.room_left};
 
     for (int i = 0; i < kParamCount; i++)
-    {
-        const Vst::ParamValue value = static_cast<Vst::ParamValue>(param_normalize(i, plain[i]));
-        // setParamNormalized repaints the editor through the parameter's change notification,
-        // performEdit is what moves the processor and tells the host.
-        beginEdit(i);
-        setParamNormalized(i, value);
-        EditController::performEdit(i, value);
-        endEdit(i);
-    }
+        EditController::setParamNormalized(i, static_cast<Vst::ParamValue>(param_normalize(i, plain[i])));
 }
 
 tresult PLUGIN_API HLRoomController::setComponentState(IBStream* state)
@@ -445,9 +457,15 @@ tresult PLUGIN_API HLRoomController::setComponentState(IBStream* state)
     int hl_alpha = 0;
     int bit_depth = 0;
     int dither = 0;
+    // The room_* values below are the saved ones, so the row's hook must not re-apply its table over
+    // them: a row re-applied here would drop whatever was tweaked away from it.
+    loading_ = true;
     if (!read_component_state(state, plain, found, &preset, &sample_rate, &game_mono, &hl_alpha,
                               &bit_depth, &dither))
+    {
+        loading_ = false;
         return kResultFalse;
+    }
 
     for (int i = 0; i < kParamCount; i++)
     {
@@ -455,9 +473,9 @@ tresult PLUGIN_API HLRoomController::setComponentState(IBStream* state)
             setParamNormalized(i, static_cast<Vst::ParamValue>(param_normalize(i, plain[i])));
     }
 
-    // Only the parameter moves, never apply_preset: the room_* values above are the saved ones, and a
-    // row re-applied over them would drop whatever was tweaked away from the table. The popup, the
-    // pager arrows and the picture view all read this one parameter, so the row is what they show.
+    // Only the parameter moves, never set_preset_values: the room_* values above are the saved ones,
+    // and a row re-applied over them would drop whatever was tweaked away from the table. The popup,
+    // the pager arrows and the picture view all read this one parameter, so the row is what they show.
     setParamNormalized(kPresetTag, item_normalized(preset,
                                                    static_cast<int>(FACTORY_PRESET_NAMES.size())));
 
@@ -467,6 +485,7 @@ tresult PLUGIN_API HLRoomController::setComponentState(IBStream* state)
     setParamNormalized(kDitherTag, dither != 0 ? 1.0 : 0.0);
     hl_alpha_ = hl_alpha != 0 ? 1 : 0;
     setParamNormalized(kAlphaTag, hl_alpha_ != 0 ? 1.0 : 0.0);
+    loading_ = false;
     return kResultOk;
 }
 
