@@ -137,7 +137,7 @@ constexpr int kVstParamCount = kParamCount + 6; // room_* + preset + the five sw
 // since 4:1 and 2:1 onto 11025 leave the same answer.
 constexpr int kSampleRateCount = 4;
 inline constexpr const char* kSampleRateNames[kSampleRateCount] = {
-    "native", "44100 (11k)", "22050", "11025"};
+    "native", "44100 (folded 11k)", "22050", "11025"};
 inline constexpr float kSampleRateRates[kSampleRateCount] = {0.0f, 44100.0f, 22050.0f, 11025.0f};
 
 constexpr int kGameMonoCount = 2;

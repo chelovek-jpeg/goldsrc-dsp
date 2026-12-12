@@ -9,7 +9,7 @@ come from the engine's own tables rather than from a generic reverb model.
 
 ## Installing
 
-1. Unzip `goldsrc_dsp.zip` (right-click it, then extract all).
+1. Download [`goldsrc_dsp.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp.zip) (right-click it, then extract all).
 2. Move the `goldsrc_dsp.vst3` folder into `C:\Program Files\Common Files\VST3` (Windows asks for admin rights to put it there).
 3. Open your DAW and rescan plugins.
 
