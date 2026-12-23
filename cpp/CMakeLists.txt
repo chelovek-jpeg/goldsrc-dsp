@@ -10,6 +10,10 @@ set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)
 
+# Link the MSVC C/C++ runtime statically (/MT), so the built plug-in does not depend on
+# MSVCP140.dll / VCRUNTIME140*.dll and users do not need the VC++ Redistributable.
+set(SMTG_USE_STATIC_CRT ON CACHE BOOL "" FORCE)
+
 set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../vst3sdk")
 list(APPEND CMAKE_MODULE_PATH "${SDK_DIR}/cmake/modules")
 include(SMTG_VST3_SDK)

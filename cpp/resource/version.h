@@ -4,10 +4,10 @@
 
 #define MAJOR_VERSION_INT 1
 #define SUB_VERSION_INT 1
-#define RELEASE_NUMBER_INT 0
+#define RELEASE_NUMBER_INT 1
 #define BUILD_NUMBER_INT 0
 
-#define FULL_VERSION_STR "1.1.0"
+#define FULL_VERSION_STR "1.1.1"
 
 #define stringOriginalFilename "goldsrc_dsp.vst3"
 #if SMTG_PLATFORM_64
