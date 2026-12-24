@@ -136,11 +136,12 @@ void use_resources_beside()
         win32->setResourceBasePath(VSTGUI::UTF8String(base.c_str()));
 #else
     // The Linux factory keeps the same thing and concatenates the file name straight onto it
-    // (linuxfactory.cpp:203), so the separator belongs to what it is handed.
+    // (linuxfactory.cpp:203), so the separator belongs to what it is handed. Named rather than called
+    // "linux": g++ predefines that word as the constant 1, so it cannot be an identifier in C++ either.
     base += '/';
-    const VSTGUI::LinuxFactory* linux = VSTGUI::getPlatformFactory().asLinuxFactory();
-    if (linux != nullptr)
-        linux->setResourcePath(base);
+    const VSTGUI::LinuxFactory* lnx = VSTGUI::getPlatformFactory().asLinuxFactory();
+    if (lnx != nullptr)
+        lnx->setResourcePath(base);
 #endif
 #endif
 }
