@@ -14,6 +14,11 @@ set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)
 # MSVCP140.dll / VCRUNTIME140*.dll and users do not need the VC++ Redistributable.
 set(SMTG_USE_STATIC_CRT ON CACHE BOOL "" FORCE)
 
+# The standalone VSTGUI application library exists for apps that open a window on their own; this
+# editor is a VST3 view inside a host. On Linux it would additionally ask for gtkmm, which nothing
+# here links, so the target is not built at all.
+set(VSTGUI_STANDALONE OFF CACHE BOOL "" FORCE)
+
 set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../vst3sdk")
 list(APPEND CMAKE_MODULE_PATH "${SDK_DIR}/cmake/modules")
 include(SMTG_VST3_SDK)
