@@ -46,10 +46,15 @@ endif()
 
 smtg_add_vst3plugin(goldsrc_dsp ${hldsp_sources})
 
+# Order matters here on Linux, where both are static archives that the linker walks once, left to
+# right: vstgui_support holds vstguieditor.cpp, which asks for IPluginFactoryInternal::iid
+# (vstguieditor.cpp:53), and that definition is in sdk's pluginfactory.cpp (pluginfactory.cpp:30).
+# With sdk first, the archive is already behind the linker when the demand appears, and the bundle
+# links with the symbol missing - it only surfaces when a host loads the module.
 target_link_libraries(goldsrc_dsp
     PRIVATE
-        sdk
         vstgui_support
+        sdk
 )
 
 # VST3Editor loads the "view" template from Contents/Resources at run time, and the picture names in its
