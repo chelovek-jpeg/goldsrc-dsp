@@ -162,7 +162,12 @@ inline constexpr const char* kDitherKey = "dither";
 
 // A StringListParameter maps item i to normalized i/(count-1); this is the inverse.
 constexpr int game_index(float normalized, int count) {
-    const int index = static_cast<int>(normalized * static_cast<float>(count - 1) + 0.5f);
+    // Bounded before the cast, and bounded by the two tests a non-number fails: an unbounded value would
+    // hand static_cast<int> a result outside the integers, which is no result at all. Every finite value
+    // still lands on the row the clamp below already gave it, because past either end there is nothing left
+    // to select.
+    const float bounded = normalized >= 0.0f ? (normalized <= 1.0f ? normalized : 1.0f) : 0.0f;
+    const int index = static_cast<int>(bounded * static_cast<float>(count - 1) + 0.5f);
     return index < 0 ? 0 : (index >= count ? count - 1 : index);
 }
 

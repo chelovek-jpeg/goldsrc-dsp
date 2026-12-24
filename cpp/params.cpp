@@ -31,15 +31,18 @@ constexpr ParamMeta kMeta[kParamCount] = {
     {"room_left", 0.0f, 0.1f, false},
 };
 
-float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+// Both tests are asked in the direction that a non-number fails, which is the whole difference from the
+// other way round: `v < 0` and `v > 1` are both false for a NaN, so it left the clamp holding its shape and
+// settled in a room parameter for the rest of the session, from where the room's filters never give it back.
+float clamp01(float v) { return v >= 0.0f ? (v <= 1.0f ? v : 1.0f) : 0.0f; }
 
 // One clamp for every plain value that comes out of a factory row or a host. The tables spell the delay
 // switch 2.0, which the engine truncates to a flag just the same, so the wider spelling lands on the top
-// of the switch rather than outside the parameter.
+// of the switch rather than outside the parameter. A value that is not a number lands at the bottom.
 float clamp_plain(int index, float plain) {
     const float lo = kMeta[index].min;
     const float hi = kMeta[index].max;
-    return plain < lo ? lo : (plain > hi ? hi : plain);
+    return plain >= lo ? (plain <= hi ? plain : hi) : lo;
 }
 
 } // namespace
@@ -117,11 +120,15 @@ HlRoomParams::HlRoomParams() {
 void HlRoomParams::set_sample_rate(float sample_rate) { sample_rate_ = sample_rate; }
 
 bool HlRoomParams::set_plain(int index, float plain) {
+    // Clamped here rather than at the callers, because three of them reach this one entry: a factory row, a
+    // host's setParamNormalized and a float read back out of a saved file, and only the last two arrive in
+    // shape. A saved file is the untrusted one, so it comes through the same bounds as everything else.
     Entry& e = entries_[index];
-    if (plain == e.plain)
+    const float bounded = clamp_plain(index, plain);
+    if (bounded == e.plain)
         return false;
-    e.plain = plain;
-    e.smoothed.set_target(sample_rate_, plain);
+    e.plain = bounded;
+    e.smoothed.set_target(sample_rate_, bounded);
     return true;
 }
 
