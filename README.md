@@ -1,6 +1,6 @@
 # GoldSrc DSP
 
-A VST3 effect that puts audio through the room DSP and the resampler of the GoldSrc engine -
+A VST3 and CLAP effect that puts audio through the room DSP and the resampler of the GoldSrc engine -
 the `room_type (env_sound)` reverb from Half-Life.
 The rows are the engine's preset indices, and the reverb and delay values
 come from the engine's own tables rather than from a generic reverb model.
@@ -10,27 +10,36 @@ come from the engine's own tables rather than from a generic reverb model.
 ## Installing
 
 Two archives, one per system: the plug-in binary is compiled for its own operating system, so take the
-one your DAW runs on and leave the other.
+one your DAW runs on and leave the other. Each holds the plug-in in both formats: `goldsrc_dsp.vst3` and
+`goldsrc_dsp.clap` - same DSP, same editor, same saved state, so a project can be moved between the two
+without losing the room. A host that reads CLAP (Reaper 7 onward) does it with fewer resources per instance.
 
 ### Windows
 
 1. Download [`goldsrc_dsp.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp.zip) (right-click it, then extract all).
 2. Move the `goldsrc_dsp.vst3` folder into `C:\Program Files\Common Files\VST3` (Windows asks for admin rights to put it there).
-3. Open your DAW and rescan plugins.
+3. For the CLAP, move `goldsrc_dsp.clap` and the folder `goldsrc_dsp.clap.resources` beside it into
+   `%LOCALAPPDATA%\Programs\Common\CLAP` - no admin rights needed, and it is a folder every CLAP host
+   searches.
+4. Open your DAW and rescan plugins.
 
 ### Linux
 
-1. Download [`goldsrc_dsp_linux.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp_linux.zip) and extract it.
+1. Download [`goldsrc_dsp_linux.zip`](https://github.com/chelovek-jpeg/goldsrc_dsp/releases/latest/download/goldsrc_dsp_linux.zip) and extract it.
 2. Move the `goldsrc_dsp.vst3` folder into `~/.vst3`, creating the folder first if it is not there:
 
    ```
    mkdir -p ~/.vst3
    ```
 
-3. Open your DAW and rescan plugins.
+3. Move `goldsrc_dsp.clap` and the folder `goldsrc_dsp.clap.resources` beside it into `~/.clap`, created the
+   same way. The CLAP build has the editor on Linux as it has on Windows: a CLAP host hands the plug-in a
+   window to embed in and no event loop, and the plug-in brings its own.
+4. Open your DAW and rescan plugins.
 
-The Linux build is x86_64. Where the editor's font is absent it draws with the Inconsolata that travels
-inside the bundle in `Contents/Resources/Fonts`, so nothing has to be installed for it either.
+The Linux build is x86_64. Where the editor's font is absent it draws with the Inconsolata that travels with
+the plug-in - in `Contents/Resources/Fonts` inside the bundle and in `Fonts` inside
+`goldsrc_dsp.clap.resources` - so nothing has to be installed for it either.
 
 ![The editor on the "21: Big: 2" room](scr2.png)
 
@@ -68,15 +77,17 @@ comes with it (>= 3.25) is the one `build.bat` calls.
    ```
 
 2. Run `build.bat`. It configures `cpp/` into `cpp/build`, builds Release x64, copies the finished
-   `goldsrc_dsp.vst3` bundle into the project root and installs it into
-   `C:\Program Files\Common Files\VST3`. That last step needs administrator rights; without them the
-   script says so and leaves the bundle in the project root.
+   `goldsrc_dsp.vst3` bundle and the `goldsrc_dsp.clap` file with its `goldsrc_dsp.clap.resources` folder
+   into the project root, and installs them into `C:\Program Files\Common Files\VST3` and
+   `%LOCALAPPDATA%\Programs\Common\CLAP`. The first of those needs administrator rights; without them the
+   script says so and leaves both in the project root.
 
 ### Linux
 
 x86_64, with the same `vst3sdk/` checkout as above. `build.sh` does what `build.bat` does: it
 configures `cpp/` into `cpp/build-linux`, builds
-Release, copies the bundle into the project root and installs it into `~/.vst3`. Besides CMake >= 3.25
+Release, copies the bundle, the CLAP file and its skin folder into the project root and installs them into
+`~/.vst3` and `~/.clap`. Besides CMake >= 3.25
 and a C++17 compiler it needs the libraries VSTGUI draws the editor with, and the gtkmm and sqlite3
 development packages the SDK asks for while it is pulling in that VSTGUI subdirectory - nothing of this
 plug-in links against them:
@@ -92,8 +103,9 @@ sudo apt install cmake g++ pkg-config libx11-dev libx11-xcb-dev libxcb1-dev \
 
 `.github/workflows/linux.yml` runs this on every push to `main`, inside Debian 12 - an old enough
 stable that the glibc the module links against stays below what current distributions ship - and then
-checks the result: the bundle layout the SDK loader resolves, that the module has no unresolved
-symbols, and that fontconfig reads the bundled font. Loading the plug-in and asking it to work is the
+checks the result: the bundle layout the SDK loader resolves, that both modules have no unresolved
+symbols, that the CLAP file exports `clap_entry`, and that fontconfig reads the bundled font. Loading the
+plug-in and asking it to work is the
 part no script of ours has to imitate: the SDK builds Steinberg's own VST3 validator and runs it over
 the bundle as a post-build step, which opens the package by path, reads both classes from the factory,
 instantiates them and runs the conformance suite, and a failed test stops the build. The run uploads
@@ -104,9 +116,15 @@ the release.
 
 - `cpp/dsp/` - the room engine: reverb, delay, amplitude modulation, resampler, stages of the Alpha path
 - `cpp/plugin/` - the VST3 processor and the VSTGUI editor
+- `cpp/clap/` - the CLAP side of the same plug-in: the entry and factory, the thin layer that lets the
+  VST3 processor, controller and editor be driven through CLAP calls instead of VST3 ones, and the event loop
+  the Linux editor runs on because a CLAP host does not hand one over. Nothing in `cpp/plugin/` or
+  `cpp/dsp/` knows which format loaded it
 - `cpp/resource/` - the editor skin (`hldsp.uidesc`), `info.rc`, and the font the Linux editor falls back to
 - `cpp/params.h`, `cpp/params.cpp`, `cpp/preset_state.*`, `cpp/factory_tables.h` - parameters, saved state, tables
-- `assets/` - the 29 preset pictures, copied into the bundle's `Contents/Resources`
+- `clap/` - the CLAP headers, vendored
+- `assets/` - the 29 preset pictures, copied into the bundle's `Contents/Resources` and into
+  `goldsrc_dsp.clap.resources` for the CLAP editor
 
 ## License
 
@@ -119,6 +137,12 @@ text travel with copies and substantial portions of that code.
 The Steinberg VST3 SDK is not part of either: it is a separate checkout in `vst3sdk/`, MIT-licensed
 by Steinberg Media Technologies GmbH, which is likewise compatible with GPL-3. Nothing of it is
 redistributed here, and `vst3sdk/VST3_Usage_Guidelines.pdf` governs the use of the VST name.
+
+The CLAP headers are the exception: they are committed here, in `clap/`, because a plug-in is written
+against them and nothing has to be downloaded to build. They are CLAP 1.2.11, copyright (c) 2021
+Alexandre BIQUE under the MIT license, whose text is kept verbatim in `clap/LICENSE` and travels with
+every copy of them. Only headers of that tree are used, and the format name and the `.clap` extension
+belong to the CLAP project itself (https://github.com/free-audio/clap).
 
 The editor is drawn in Consolas, which belongs to Microsoft and may not be redistributed, and a Linux
 machine has no copy of it to fall back on. So the Linux bundle carries Inconsolata

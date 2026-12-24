@@ -107,3 +107,99 @@ if(SMTG_LINUX)
             resource/Fonts/OFL.txt
     )
 endif()
+
+# ---------------------------------------------------------------------------
+# The CLAP build of the same plug-in: one file with a resource folder beside it, over the identical DSP,
+# processor, controller and skin. Everything CLAP needs lives in cpp/clap, which is why plugin/entry.cpp -
+# the VST3 factory - is the only source left out below, and why no file in cpp/plugin or cpp/dsp differs
+# between the two targets.
+add_library(goldsrc_dsp_clap SHARED
+    clap/clapgui.cpp
+    clap/claploop.cpp
+    clap/clapproduct.cpp
+    clap/entry.cpp
+    dsp/alpha_room.cpp
+    dsp/alpha_stages.cpp
+    dsp/delay_line.cpp
+    dsp/resampler.cpp
+    dsp/room_amod.cpp
+    dsp/room_delay.cpp
+    dsp/room_dsp.cpp
+    dsp/room_reverb.cpp
+    params.cpp
+    plugin/hldspcontroller.cpp
+    plugin/hldspprocessor.cpp
+    plugin/statestream.cpp
+    preset_state.cpp
+    # The SDK's IBStream over a buffer, which the CLAP state extension needs and no SDK library contains:
+    # it is listed only by the validator target, so the VST3 build never sees it (it gets the host's stream).
+    ${SDK_DIR}/public.sdk/source/common/memorystream.cpp
+)
+
+# A plain shared library, not a bundle: CLAP is one file ending in .clap, and a host reads its descriptor
+# through the clap_entry symbol rather than through moduleinfo.json, so there is no version resource and
+# no Contents tree to make.
+set_target_properties(goldsrc_dsp_clap PROPERTIES
+    OUTPUT_NAME goldsrc_dsp
+    PREFIX ""
+    SUFFIX ".clap"
+    POSITION_INDEPENDENT_CODE ON
+)
+
+target_include_directories(goldsrc_dsp_clap PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../clap")
+
+# Same order as the VST3 target, for the same reason spelled out above it.
+target_link_libraries(goldsrc_dsp_clap
+    PRIVATE
+        vstgui_support
+        sdk
+)
+
+# The module entry of the SDK: dllmain.cpp on Windows, linuxmain.cpp on Linux. It is what defines the
+# module handle that Steinberg::getPlatformModuleHandle() reads, and vstguieditor.cpp hands exactly that to
+# VSTGUI::init from its own module initializer - a file this target pulls in through the controller's
+# editor. smtg_add_vst3plugin adds it to the VST3 target by itself; a plain shared library has to ask.
+smtg_target_add_library_main(goldsrc_dsp_clap)
+
+# The skin and the pictures are loaded at run time, and a single-file plug-in has no Contents/Resources to
+# be handed, so they are staged next to the .clap under the folder name the CLAP entry points the host
+# gives it, and the entry passes that directory to VSTGUI's platform factory. Both platforms with an editor
+# need it: the Windows one and the Linux one, whose run loop is in cpp/clap/claploop.cpp.
+set(clap_resources "$<TARGET_FILE_DIR:goldsrc_dsp_clap>/goldsrc_dsp.clap.resources")
+add_custom_command(TARGET goldsrc_dsp_clap POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${clap_resources}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/resource/hldsp.uidesc" "${clap_resources}"
+)
+# The same 29 pictures the bundle carries, under the names the uidesc's <bitmaps> table binds.
+set(clap_pictures "")
+foreach(index RANGE 0 28)
+    if(index LESS 10)
+        list(APPEND clap_pictures "0${index}")
+    else()
+        list(APPEND clap_pictures "${index}")
+    endif()
+endforeach()
+foreach(picture IN LISTS clap_pictures)
+    add_custom_command(TARGET goldsrc_dsp_clap POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/../assets/${picture}.png" "${clap_resources}"
+    )
+endforeach()
+
+# On Linux the same directory is also where the fonts are looked for: cairofont.cpp:90 hands
+# "<resource path>Fonts/" to fontconfig, which is why the bundle gets them under Contents/Resources/Fonts
+# above. The CLAP build has no Contents, so the folder is staged beside its pictures.
+if(SMTG_LINUX)
+    add_custom_command(TARGET goldsrc_dsp_clap POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${clap_resources}/Fonts"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/resource/Fonts/Inconsolata-Regular.otf"
+            "${clap_resources}/Fonts"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/resource/Fonts/Inconsolata-Bold.otf"
+            "${clap_resources}/Fonts"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/resource/Fonts/OFL.txt" "${clap_resources}/Fonts"
+    )
+endif()

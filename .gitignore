@@ -2,11 +2,14 @@
 # https://github.com/steinbergmedia/vst3sdk, and CMakeLists.txt expects it in this folder. See README.
 /vst3sdk/
 
-# Build output: the CMake tree, the solution it generates and the finished bundle.
+# Build output: the CMake tree, the solution it generates and the finished bundle. The CLAP build stages
+# a single file with its skin folder next to this one, the same way the bundle does.
 /cpp/build/
 /cpp/build-linux/
 /cpp/build.stale-state/
 /goldsrc_dsp*.vst3/
+/goldsrc_dsp.clap
+/goldsrc_dsp.clap.resources/
 
 # Visual Studio per-user state.
 .vs/
