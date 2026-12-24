@@ -27,6 +27,11 @@
 #include <windows.h> // ShowCursor, named below
 #endif
 
+#if defined(__linux__)
+#include "public.sdk/source/vst/vstgui_linux_runloop_support.h"
+#include "vstgui/lib/platform/linux/linuxfactory.h"
+#endif
+
 #include "../factory_tables.h"
 #include "../params.h"
 #include "hldspids.h"
@@ -168,6 +173,39 @@ protected:
         setZoomFactor(snap(&snapped));
         return VST3Editor::onSize(&snapped);
     }
+
+#if defined(__linux__)
+    // Building the X11 frame is what opens the toolkit's XCB connection, and the constructor asks for the
+    // run loop in the wrong order: x11frame.cpp:646 calls RunLoop::init(), and only line 650 would put the
+    // loop of the config into the platform factory - and inside that init, x11platform.cpp:131 registers the
+    // descriptor through LinuxFactory::getRunLoop() with no guard. The config always has a loop (line 1354
+    // of vst3editor.cpp wraps the plug frame unconditionally), so the gate above it never skips the init. The
+    // factory therefore has to hold a loop before the frame exists.
+    //
+    // For a VST3 load the SDK fills it from the host context alone (vstguieditor.cpp:56 -> the same helper
+    // used below), and that helper gives up quietly when the context does not answer Steinberg::Linux::IRunLoop
+    // (vstgui_linux_runloop_support.cpp:147). A host that answers the question only on its IPlugFrame, which
+    // is where VSTGUI's own per-frame adapter asks it, then reaches the deref and takes the whole process
+    // down - REAPER/Linux, issue #4. Asking here, one call before the base opens anything, costs the frame
+    // nothing: it is the same object vst3editor.cpp:1354 wraps.
+    //
+    // Refusing is the second half. Without a loop the frame has no way to be pumped at all, so the choice is
+    // between a view that never repaints, a crash, and no view: kResultFalse from attached is the route an
+    // unsupported platform type already takes (vstguieditor.cpp:150), and a host answers it with its generic
+    // panel, where the plug-in still loads and still sounds the same.
+    Steinberg::tresult PLUGIN_API attached(void* parent, Steinberg::FIDString type) override
+    {
+        const auto* factory = VSTGUI::getPlatformFactory().asLinuxFactory();
+        if (factory != nullptr)
+        {
+            if (factory->getRunLoop() == nullptr)
+                Steinberg::Linux::setupVSTGUIRunloop(plugFrame);
+            if (factory->getRunLoop() == nullptr)
+                return Steinberg::kResultFalse;
+        }
+        return VST3Editor::attached(parent, type);
+    }
+#endif
 
 private:
     // One decrement and one increment per drag. The display count belongs to the thread, and while the

@@ -155,9 +155,11 @@ void use_resources_beside()
 // connection's descriptor through LinuxFactory::getRunLoop() - so the factory has to hold a loop before the
 // first attached(), not during it.
 //
-// A VST3 module never meets an empty factory: vstguieditor.cpp:55 hands the host context to exactly the
-// helper called below, as soon as the host gives a context that answers Steinberg::Linux::IRunLoop. A CLAP
-// host hands a window and no context and no loop at all, so the factory is still empty here, and the
+// A VST3 module normally meets a filled factory: vstguieditor.cpp:56 hands the host context to exactly the
+// helper called below. It does so only when that context answers Steinberg::Linux::IRunLoop
+// (vstgui_linux_runloop_support.cpp:147), and a host that answers on its IPlugFrame instead leaves the factory
+// empty up to the frame constructor - the controller asks the second question itself (hldspcontroller.cpp).
+// A CLAP host hands a window and no context and no loop at all, so nothing is filled here, and the
 // registerEventHandler of the first frame would be a call through a null SharedPointer.
 //
 // The argument is this module's own loop because the helper uses it for nothing but that query

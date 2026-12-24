@@ -1,11 +1,12 @@
 #pragma once
 
 // A CLAP host hands the editor a window to embed in, and nothing else: the gui extension has no counterpart
-// to the run loop VSTGUI's Linux back end insists on. vst3editor.cpp:1353 builds an X11::FrameConfig whose
-// runLoop member comes from the IPlugFrame's queryInterface, and x11frame.cpp:644 skips the toolkit's own
-// initialization when that query comes back empty, which is why the frame never opens. On Windows the pump
-// belongs to the host's message loop instead, so the same editor code asks for nothing. Here the CLAP build
-// answers the query itself, with this loop.
+// to the run loop VSTGUI's Linux back end insists on. vst3editor.cpp:1354 wraps the IPlugFrame in the config's
+// runLoop member whether or not that frame answers Steinberg::Linux::IRunLoop, so x11frame.cpp:644 lets the
+// toolkit's own RunLoop::init() through in both cases - and that init registers the XCB descriptor on the
+// platform factory's loop, which a CLAP load has never filled (see install_run_loop in entry.cpp). On Windows
+// the pump belongs to the host's message loop instead, so the same editor code asks for nothing. Here the
+// CLAP build answers the query itself, with this loop.
 //
 // The loop owns one thread, and that thread never touches the editor. It watches the descriptors VSTGUI
 // registers - in practice the one XCB connection the toolkit keeps for the whole process
