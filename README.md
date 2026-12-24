@@ -77,14 +77,15 @@ comes with it (>= 3.25) is the one `build.bat` calls.
 x86_64, with the same `vst3sdk/` checkout as above. `build.sh` does what `build.bat` does: it
 configures `cpp/` into `cpp/build-linux`, builds
 Release, copies the bundle into the project root and installs it into `~/.vst3`. Besides CMake >= 3.25
-and a C++17 compiler it needs the libraries VSTGUI draws the editor with:
+and a C++17 compiler it needs the libraries VSTGUI draws the editor with, and the gtkmm pair the SDK
+asks for while it is pulling in that VSTGUI subdirectory - nothing of this plug-in links against it:
 
 ```
 sudo apt install cmake g++ pkg-config libx11-dev libx11-xcb-dev libxcb1-dev \
   libxcb-util-dev libxcb-cursor-dev libxcb-keysyms1-dev libxcb-xkb-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libcairo2-dev \
-  libfreetype6-dev libpango1.0-dev libglib2.0-dev libwayland-dev libwayland-bin \
-  wayland-protocols
+  libfreetype6-dev libpango1.0-dev libglib2.0-dev libgtkmm-3.0-dev \
+  libatkmm-1.6-dev libwayland-dev libwayland-bin wayland-protocols
 ```
 
 `.github/workflows/linux.yml` runs this on every push to `main`, inside Debian 12 - an old enough

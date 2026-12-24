@@ -7,9 +7,14 @@ set -e
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
+# The drawing libraries VSTGUI's Linux backend needs, plus the gtkmm pair: adding the VSTGUI
+# subdirectory forces its standalone application library on (SMTG_VstGuiSupport.cmake:7), and that
+# module asks for gtkmm-3.0 and atkmm-1.6 while it is being included, before anything of this
+# plug-in is compiled. Nothing links the result.
 apt-get install -y -qq --no-install-recommends \
     ca-certificates cmake fontconfig g++ git make pkg-config python3 zip \
-    libcairo2-dev libfontconfig1-dev libfreetype6-dev libglib2.0-dev libpango1.0-dev \
+    libatkmm-1.6-dev libcairo2-dev libfontconfig1-dev libfreetype6-dev libglib2.0-dev \
+    libgtkmm-3.0-dev libpango1.0-dev \
     libwayland-bin libwayland-dev wayland-protocols \
     libx11-dev libx11-xcb-dev libxcb1-dev libxcb-cursor-dev libxcb-keysyms1-dev \
     libxcb-util-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev
