@@ -2,12 +2,15 @@
 
 #include "pluginterfaces/base/fplatform.h"
 
-#define MAJOR_VERSION_INT 1
-#define SUB_VERSION_INT 1
-#define RELEASE_NUMBER_INT 1
+// The release number is the day it was made, so the four fields of the Windows resource stay in order
+// without anyone remembering to bump a counter, and the last one is what separates a second release from
+// the first on the same day.
+#define MAJOR_VERSION_INT 2026
+#define SUB_VERSION_INT 12
+#define RELEASE_NUMBER_INT 24
 #define BUILD_NUMBER_INT 0
 
-#define FULL_VERSION_STR "1.1.1"
+#define FULL_VERSION_STR "2026.12.24"
 
 #define stringOriginalFilename "goldsrc_dsp.vst3"
 #if SMTG_PLATFORM_64
