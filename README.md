@@ -9,9 +9,28 @@ come from the engine's own tables rather than from a generic reverb model.
 
 ## Installing
 
+Two archives, one per system: the plug-in binary is compiled for its own operating system, so take the
+one your DAW runs on and leave the other.
+
+### Windows
+
 1. Download [`goldsrc_dsp.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp.zip) (right-click it, then extract all).
 2. Move the `goldsrc_dsp.vst3` folder into `C:\Program Files\Common Files\VST3` (Windows asks for admin rights to put it there).
 3. Open your DAW and rescan plugins.
+
+### Linux
+
+1. Download [`goldsrc_dsp_linux.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp_linux.zip) and extract it.
+2. Move the `goldsrc_dsp.vst3` folder into `~/.vst3`, creating the folder first if it is not there:
+
+   ```
+   mkdir -p ~/.vst3
+   ```
+
+3. Open your DAW and rescan plugins.
+
+The Linux build is x86_64. Where the editor's font is absent it draws with the Inconsolata that travels
+inside the bundle in `Contents/Resources/Fonts`, so nothing has to be installed for it either.
 
 ![The editor on the "21: Big: 2" room](scr2.png)
 
@@ -36,7 +55,9 @@ proprietary header - a description of `enginegl.exe`, not licensed engine source
 
 ## Building
 
-Windows x64, Visual Studio 2026 with the "Desktop development with C++" workload; the CMake that
+### Windows
+
+x64, Visual Studio 2026 with the "Desktop development with C++" workload; the CMake that
 comes with it (>= 3.25) is the one `build.bat` calls.
 
 1. Put the Steinberg VST3 SDK in `vst3sdk/`, next to this file. It is deliberately not committed
@@ -51,11 +72,33 @@ comes with it (>= 3.25) is the one `build.bat` calls.
    `C:\Program Files\Common Files\VST3`. That last step needs administrator rights; without them the
    script says so and leaves the bundle in the project root.
 
+### Linux
+
+x86_64, with the same `vst3sdk/` checkout as above. `build.sh` does what `build.bat` does: it
+configures `cpp/` into `cpp/build-linux`, builds
+Release, copies the bundle into the project root and installs it into `~/.vst3`. Besides CMake >= 3.25
+and a C++17 compiler it needs the libraries VSTGUI draws the editor with:
+
+```
+sudo apt install cmake g++ pkg-config libx11-dev libx11-xcb-dev libxcb1-dev \
+  libxcb-util-dev libxcb-cursor-dev libxcb-keysyms1-dev libxcb-xkb-dev \
+  libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libcairo2-dev \
+  libfreetype6-dev libpango1.0-dev libglib2.0-dev libwayland-dev libwayland-bin \
+  wayland-protocols
+```
+
+`.github/workflows/linux.yml` runs this on every push to `main`, inside Debian 12 - an old enough
+stable that the glibc the module links against stays below what current distributions ship - and then
+checks the result: the bundle layout the SDK loader resolves, that the module has no unresolved
+symbols, that it loads and its factory reports its two classes, and that fontconfig reads the bundled
+font. The run uploads `goldsrc_dsp_linux.zip`; the same workflow started by hand with a release tag
+attaches that archive to the release.
+
 ## Layout
 
 - `cpp/dsp/` - the room engine: reverb, delay, amplitude modulation, resampler, stages of the Alpha path
 - `cpp/plugin/` - the VST3 processor and the VSTGUI editor
-- `cpp/resource/` - the editor skin (`hldsp.uidesc`) and `info.rc`
+- `cpp/resource/` - the editor skin (`hldsp.uidesc`), `info.rc`, and the font the Linux editor falls back to
 - `cpp/params.h`, `cpp/params.cpp`, `cpp/preset_state.*`, `cpp/factory_tables.h` - parameters, saved state, tables
 - `assets/` - the 29 preset pictures, copied into the bundle's `Contents/Resources`
 
@@ -70,3 +113,11 @@ text travel with copies and substantial portions of that code.
 The Steinberg VST3 SDK is not part of either: it is a separate checkout in `vst3sdk/`, MIT-licensed
 by Steinberg Media Technologies GmbH, which is likewise compatible with GPL-3. Nothing of it is
 redistributed here, and `vst3sdk/VST3_Usage_Guidelines.pdf` governs the use of the VST name.
+
+The editor is drawn in Consolas, which belongs to Microsoft and may not be redistributed, and a Linux
+machine has no copy of it to fall back on. So the Linux bundle carries Inconsolata
+(https://github.com/cyrealtype/Inconsolata), copyright 2006 The Inconsolata Project Authors, under the
+SIL Open Font License 1.1, whose text is kept verbatim in `cpp/resource/Fonts/OFL.txt` and travels in
+the bundle. The skin asks for Consolas first and names Inconsolata only as the alternative, so Windows
+- and a Linux that really has Consolas - is drawn exactly as before. Inconsolata measures 0.50 em per
+cell against Consolas' 0.55, so a label that fit before cannot overflow the rect it was fitted to.

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vstgui-ui-description version="1">
 	<fonts>
-		<font name="Mono16" font-name="Consolas" size="16" bold="true"/>
-		<font name="Mono25" font-name="Consolas" size="25"/>
-		<font name="Mono11Bold" font-name="Consolas" size="11" bold="true"/>
-		<font name="Mono11" font-name="Consolas" size="11"/>
-		<font name="Mono10" font-name="Consolas" size="10"/>
+		<font name="Mono16" font-name="Consolas" size="16" bold="true" alternative-font-names="Inconsolata"/>
+		<font name="Mono25" font-name="Consolas" size="25" alternative-font-names="Inconsolata"/>
+		<font name="Mono11Bold" font-name="Consolas" size="11" bold="true" alternative-font-names="Inconsolata"/>
+		<font name="Mono11" font-name="Consolas" size="11" alternative-font-names="Inconsolata"/>
+		<font name="Mono10" font-name="Consolas" size="10" alternative-font-names="Inconsolata"/>
 	</fonts>
 	<colors>
 		<color name="FieldFill" rgba="#0000004c"/>

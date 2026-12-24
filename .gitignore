@@ -4,6 +4,7 @@
 
 # Build output: the CMake tree, the solution it generates and the finished bundle.
 /cpp/build/
+/cpp/build-linux/
 /cpp/build.stale-state/
 /goldsrc_dsp*.vst3/
 

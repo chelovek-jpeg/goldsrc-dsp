@@ -21,7 +21,7 @@ include(SMTG_VST3_SDK)
 add_subdirectory("${SDK_DIR}" "${CMAKE_BINARY_DIR}/vst3sdk")
 smtg_enable_vst3_sdk()
 
-smtg_add_vst3plugin(goldsrc_dsp
+set(hldsp_sources
     dsp/alpha_room.cpp
     dsp/alpha_stages.cpp
     dsp/delay_line.cpp
@@ -36,8 +36,15 @@ smtg_add_vst3plugin(goldsrc_dsp
     plugin/hldspprocessor.cpp
     plugin/statestream.cpp
     preset_state.cpp
-    resource/info.rc
 )
+
+# The version resource is a Windows .rc: a Linux shared object has no resource directory to hold it,
+# and the bundle already carries the same version in moduleinfo.json and in the class factory.
+if(NOT SMTG_LINUX)
+    list(APPEND hldsp_sources resource/info.rc)
+endif()
+
+smtg_add_vst3plugin(goldsrc_dsp ${hldsp_sources})
 
 target_link_libraries(goldsrc_dsp
     PRIVATE
@@ -81,3 +88,17 @@ smtg_target_add_plugin_resources(goldsrc_dsp
         ../assets/27.png
         ../assets/28.png
 )
+
+# Consolas ships with Windows and cannot be redistributed here, so the skin names Inconsolata as the
+# alternative family (hldsp.uidesc). VSTGUI's Linux backend hands exactly this directory to fontconfig
+# before it resolves a name (vstgui/lib/platform/linux/cairofont.cpp), and it reads it only on Linux,
+# so the fonts travel in the Linux bundle alone.
+if(SMTG_LINUX)
+    smtg_target_add_plugin_resources(goldsrc_dsp
+        OUTPUT_SUBDIRECTORY Fonts
+        RESOURCES
+            resource/Fonts/Inconsolata-Regular.otf
+            resource/Fonts/Inconsolata-Bold.otf
+            resource/Fonts/OFL.txt
+    )
+endif()

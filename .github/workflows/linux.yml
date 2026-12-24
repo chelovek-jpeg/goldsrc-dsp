@@ -1,0 +1,42 @@
+name: linux
+
+# The Linux build runs here because there is no Linux box to build it on: the workflow compiles the
+# bundle inside Debian 12 and runs the checks in ci/linux-container.sh in the same container.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach goldsrc_dsp_linux.zip to; empty keeps it on the run"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK is deliberately not committed here (see README), so the runner clones it pinned to the
+      # release this plug-in is built against.
+      - name: Get the VST3 SDK
+        run: git clone --recursive --depth 1 --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git vst3sdk
+
+      - name: Build and check in Debian 12
+        run: docker run --rm --workdir /src --volume "$GITHUB_WORKSPACE:/src" debian:12 sh ./ci/linux-container.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goldsrc_dsp_linux
+          path: goldsrc_dsp_linux.zip
+
+      - name: Attach the archive to a release
+        if: ${{ github.event.inputs.release_tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.release_tag }}
+        run: gh release upload "$TAG" goldsrc_dsp_linux.zip --clobber
