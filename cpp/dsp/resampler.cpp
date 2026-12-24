@@ -456,6 +456,27 @@ void GameBandLimit::reset()
     up_.reset();
 }
 
+namespace {
+
+// The tie goes away from zero, which is the law both donors use: SoX writes `d1 < 0? d1 - .5 : d1 + .5`
+// and the engine's own conversion macro is `(v) >= 0.0 ? (int)((v) + 0.5) : (int)((v) - 0.5)`. Rounding to
+// the nearest even instead erases the step a value that straddles it still has, so the bottom rung of an
+// 8-bit grid comes out as exact silence for the material that belongs on it. llround states that law
+// without following whatever rounding mode the host happens to have left set.
+//
+// The clamp is the headroom the donors take for granted. SoX trims the stream by (2 * shaping gain + 1)
+// steps before it adds anything, and every engine conversion ends in a CLIP16 or a band-limited clamp, so
+// neither can put a sample outside the range. Nothing here trims the level, so the sum of a full-scale
+// sample and its own dither is held to the range rather than left for the host to clip.
+double snap_depth(double v, double levels, double noise)
+{
+    const double stepped = static_cast<double>(std::llround(v * levels + noise));
+    const double bounded = stepped > levels ? levels : (stepped < -levels ? -levels : stepped);
+    return bounded / levels;
+}
+
+} // namespace
+
 void quantize_depth(float* l, float* r, int n, int bits, uint32_t* seed, double level, bool dither)
 {
     if (bits == 0)
@@ -473,8 +494,13 @@ void quantize_depth(float* l, float* r, int n, int bits, uint32_t* seed, double 
         const double u0 = static_cast<double>(lcg_next(seed) >> 8) / 16777216.0;
         const double u1 = static_cast<double>(lcg_next(seed) >> 8) / 16777216.0;
         const double noise = (u0 + u1 - 1.0) * weight;
-        l[i] = static_cast<float>(std::nearbyint(static_cast<double>(l[i]) * levels + noise) / levels);
-        r[i] = static_cast<float>(std::nearbyint(static_cast<double>(r[i]) * levels + noise) / levels);
+        // One draw for both channels, on purpose: a mono source reaches the room as one sample stream
+        // carrying its own authored noise, and the engine gives that stream two gains rather than two
+        // noises (s_mix.c sums data[sample_idx] by volume[0] and volume[1]). Independent draws would put
+        // width into the source, where the engine builds it only later, out of the room's own per-channel
+        // randoms.
+        l[i] = static_cast<float>(snap_depth(l[i], levels, noise));
+        r[i] = static_cast<float>(snap_depth(r[i], levels, noise));
     }
 }
 
