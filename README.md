@@ -93,9 +93,12 @@ sudo apt install cmake g++ pkg-config libx11-dev libx11-xcb-dev libxcb1-dev \
 `.github/workflows/linux.yml` runs this on every push to `main`, inside Debian 12 - an old enough
 stable that the glibc the module links against stays below what current distributions ship - and then
 checks the result: the bundle layout the SDK loader resolves, that the module has no unresolved
-symbols, that it loads and its factory reports its two classes, and that fontconfig reads the bundled
-font. The run uploads `goldsrc_dsp_linux.zip`; the same workflow started by hand with a release tag
-attaches that archive to the release.
+symbols, and that fontconfig reads the bundled font. Loading the plug-in and asking it to work is the
+part no script of ours has to imitate: the SDK builds Steinberg's own VST3 validator and runs it over
+the bundle as a post-build step, which opens the package by path, reads both classes from the factory,
+instantiates them and runs the conformance suite, and a failed test stops the build. The run uploads
+`goldsrc_dsp_linux.zip`; the same workflow started by hand with a release tag attaches that archive to
+the release.
 
 ## Layout
 
