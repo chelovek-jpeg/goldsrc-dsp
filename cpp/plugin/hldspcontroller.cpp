@@ -9,11 +9,23 @@
 #include "vstgui/lib/cbitmap.h"
 #include "vstgui/lib/cbitmapfilter.h"
 #include "vstgui/lib/cdrawcontext.h"
+#include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cview.h"
+#include "vstgui/lib/controls/cknob.h"
 #include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/controls/cparamdisplay.h"
 #include "vstgui/lib/events.h"
 #include "vstgui/uidescription/iuidescription.h"
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN 1
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX 1 // otherwise <windows.h> defines min/max macros over the headers included after it
+#endif
+#include <windows.h> // ShowCursor, named below
+#endif
 
 #include "../factory_tables.h"
 #include "../params.h"
@@ -97,6 +109,46 @@ protected:
         return width / (lo.x * dpi);
     }
 
+    // The turn style is the SDK's host hand-off, not a setting of ours: VSTGUIEditor::getKnobMode
+    // (vstguieditor.cpp:216) maps EditController::hostKnobMode, whose static default is kCircularMode
+    // (vsteditcontroller.cpp:27) - "circular with jump to clicked position" - and CKnobBase then takes the
+    // value from the pointer's angle (cknob.cpp:212). Only a VST3 host implementing
+    // IEditController2::setKnobMode can move that default, and a CLAP host has no such call at all, so the
+    // same skin would answer differently per format. One style everywhere: press and pull up/down, the value
+    // follows the distance (cknob.cpp:194).
+    VSTGUI_INT32 getKnobMode() const override { return VSTGUI::kLinearMode; }
+
+    // During a knob drag the pointer is hidden. In this turn style the value follows the distance the mouse
+    // travelled (cknob.cpp:194), so the arrow on screen only marks the angle the value left behind - the
+    // thing that makes a drag feel like it is chasing the cursor. Nothing is ever moved: when the button is
+    // released the pointer shows again where the hardware says it is.
+    //
+    // CControl::beginEdit is the press and endEdit the release - cknob.cpp:107, 156, and 174 for a cancel -
+    // and VST3Editor is the listener of every parameter-bound control of the skin, so both arrive here with
+    // the control itself, which is also how a slider or a switch is excluded: those are dragged to a place,
+    // and there the pointer has to stay visible. The button test is what keeps the wheel out of it: one
+    // wheel tick opens an edit that a half-second timer closes (ccontrol.cpp:369-378), and hiding the pointer
+    // around that would blink it.
+    void controlBeginEdit(VSTGUI::CControl* control) override
+    {
+        VST3Editor::controlBeginEdit(control);
+        VSTGUI::CFrame* frame = getFrame();
+        if (pointer_hidden_ || frame == nullptr ||
+            dynamic_cast<const VSTGUI::CKnobBase*>(control) == nullptr ||
+            (frame->getCurrentMouseButtons() & VSTGUI::kLButton) == 0)
+            return;
+        set_pointer_visible(false);
+        pointer_hidden_ = true;
+    }
+
+    void controlEndEdit(VSTGUI::CControl* control) override
+    {
+        VST3Editor::controlEndEdit(control);
+        release_pointer(); // any end is enough to undo the one hiding, and it must never be left running
+    }
+
+    ~HLRoomEditor() override { release_pointer(); }
+
     Steinberg::tresult PLUGIN_API checkSizeConstraint(Steinberg::ViewRect* rect) override
     {
         snap(rect);
@@ -116,6 +168,33 @@ protected:
         setZoomFactor(snap(&snapped));
         return VST3Editor::onSize(&snapped);
     }
+
+private:
+    // One decrement and one increment per drag. The display count belongs to the thread, and while the
+    // editor is open that is the host's UI thread too, so forcing the count to a value - the usual loop of
+    // ShowCursor calls until it goes negative - would take the pointer away from the host as well.
+    static void set_pointer_visible(bool visible)
+    {
+#if defined(_WIN32)
+        ShowCursor(visible ? TRUE : FALSE);
+#else
+        // VSTGUI cannot hide a pointer on X11: IPlatformFrame::setMouseCursor takes only the eleven
+        // CCursorType values (iplatformframe.h:37, vstguifwd.h:49-82), and a type a back end does not map
+        // resolves to the arrow (win32frame.cpp:438-440, x11platform.cpp:482). A blank cursor would have to
+        // be set on the socket window VSTGUI creates for the frame, and no handle to it is public.
+        (void)visible;
+#endif
+    }
+
+    void release_pointer()
+    {
+        if (!pointer_hidden_)
+            return;
+        pointer_hidden_ = false;
+        set_pointer_visible(true);
+    }
+
+    bool pointer_hidden_ = false;
 };
 
 // One arrow of the pager row: a click zone this wide with a triangle of this half-height inside it.
