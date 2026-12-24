@@ -110,14 +110,18 @@ endif()
 
 # ---------------------------------------------------------------------------
 # The CLAP build of the same plug-in: one file with a resource folder beside it, over the identical DSP,
-# processor, controller and skin. Everything CLAP needs lives in cpp/clap, which is why plugin/entry.cpp -
-# the VST3 factory - is the only source left out below, and why no file in cpp/plugin or cpp/dsp differs
-# between the two targets.
+# processor, controller and skin. Everything CLAP needs lives in cpp/clap, and no file in cpp/plugin or
+# cpp/dsp differs between the two targets - plugin/entry.cpp is compiled here too, though a CLAP host never
+# asks for the factory it defines. The SDK's own module initializer asks for it: vstguieditor.cpp:48, inside
+# its Linux branch, takes GetPluginFactory() to reach IPluginFactoryInternal::addHostContextCallback, and
+# only the macro in pluginfactory_constexpr.h:194 defines that name. Windows never compiles that call, which
+# is why this file linked without entry.cpp there, and on Linux the .clap carried an unresolved symbol.
 add_library(goldsrc_dsp_clap SHARED
     clap/clapgui.cpp
     clap/claploop.cpp
     clap/clapproduct.cpp
     clap/entry.cpp
+    plugin/entry.cpp
     dsp/alpha_room.cpp
     dsp/alpha_stages.cpp
     dsp/delay_line.cpp
