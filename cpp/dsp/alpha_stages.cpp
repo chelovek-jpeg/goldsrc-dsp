@@ -4,6 +4,23 @@
 
 namespace hldsp {
 
+namespace {
+
+// The modulo the engine's single `+= cdelaysamplesmax` was reaching for (snd_mix.c:1040). It holds only
+// while a whole draw stays inside one buffer, and the reverb's draw does not: the offset it adds is
+// between one and one and a half lengths, so a length past two thirds of the line is enough to overshoot.
+// At the Alpha grid a room_size of 0.09 is a length of 992 against a line of 1103, and the worst draw
+// lands on -1487: one addition leaves it at -384, and the line then reads whatever sits in front of its
+// own allocation until the counter climbs back through zero. That value is what the feedback loop mixes
+// and writes, so the tail never decays. Below two thirds the two forms agree, so the rows that already
+// behaved keep every sample they produced.
+int wrap_line(int index, int max_samples) {
+    const int wrapped = index % max_samples;
+    return wrapped < 0 ? wrapped + max_samples : wrapped;
+}
+
+} // namespace
+
 // MSVC's rand(), 0..32767. Only the range shapes the sound here, so the draw comes from the same linear
 // congruential generator the release chain uses, narrowed to 15 bits instead of 8.
 int AlphaRoomState::rand_15(uint32_t& seed) {
@@ -106,12 +123,15 @@ int AlphaRoomState::reverb_line(Line& dly, int vlr, int left, int right) {
     int valt = 0;
 
     if (dly.xfade != 0 || sampled != 0 || left != 0 || right != 0) {
-        // :1036 tests pdly->mod, the period, where the stereo delay tests its countdown, so at any grid
-        // at or above 11025 this never fires and the reverb never wanders to a random length.
+        // :1036 tests pdly->mod, the period, where the stereo delay tests its countdown, and the period is
+        // also what SXDLY_Init zeroes (snd_mix.c:601). check_reverb writes it after that call rather than
+        // before it as SXRVB_CheckNewReverbVal does (:942, :950), so an armed line keeps its 500 or 700 and
+        // never re-picks, the way a line whose size merely moved already did. The branch still runs on a
+        // grid where the period's integer scaling leaves it at zero: the native item on a host slower than
+        // SX_BASE_SPEED.
         if (dly.xfade == 0 && dly.mod == 0) {
-            dly.output_xf = dly.input + random_output(rand_seed_, dly.delay_samples);
-            if (dly.output_xf < 0)
-                dly.output_xf += dly.max_samples;
+            dly.output_xf =
+                wrap_line(dly.input + random_output(rand_seed_, dly.delay_samples), dly.max_samples);
             dly.xfade = kReverbXfade;
         }
 
@@ -228,9 +248,7 @@ void AlphaRoomState::do_stereo_delay(int& left) {
         d.buf[d.input] = 0;
     } else {
         if (d.xfade == 0 && d.mod_cur == 0) {
-            d.output_xf = d.input + random_output(rand_seed_, d.delay_samples);
-            if (d.output_xf < 0)
-                d.output_xf += d.max_samples;
+            d.output_xf = wrap_line(d.input + random_output(rand_seed_, d.delay_samples), d.max_samples);
             d.xfade = kStereoXfade;
         }
 

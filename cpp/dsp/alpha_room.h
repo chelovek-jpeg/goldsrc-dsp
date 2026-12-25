@@ -12,10 +12,21 @@ namespace hldsp {
 // delay line holds short samples, every stage sums into an int that is clipped back to the short range,
 // and the filters, the wet gain and the crossfades are the engine's own truncating integer arithmetic.
 // The decompilation keeps Alpha's bugs on purpose, and they are part of the sound, so they are kept here
-// too: the reverb lines never re-pick a random delay (the trigger reads pdly->mod, the period, not the
-// countdown, snd_mix.c:1036), the amplitude modulation re-picks its targets only where the integer period
-// scaling leaves it at zero, that is below SX_BASE_SPEED (:1234), and the left channel's delay replaces
-// the channel instead of adding to it (:755).
+// too: the reverb's re-pick trigger reads pdly->mod, the period, rather than the countdown (:1036); the
+// amplitude modulation re-picks its targets only where the integer period scaling leaves it at zero, that
+// is below SX_BASE_SPEED (:1234); and the left channel's delay replaces the channel instead of adding to
+// it (:755).
+//
+// Three of the engine's slips are not kept, because none of them is a sound. Its `if (position < 0)
+// position += cdelaysamplesmax` cannot bring a long line's draw back into the buffer (:1040), so the read
+// runs outside the allocation, and it never writes delaysamples back on a crossfade (:960-971), so a length
+// change is skipped whenever it matches the length the line was armed with rather than the one it plays -
+// see wrap_line in alpha_stages.cpp and the length each check function writes back in alpha_room.cpp. The
+// third is the order the reverb's period is written in: SXDLY_Init zeroes it after the caller set it (:601
+// against :942), so a line armed from nothing re-picks its read position every crossfade forever. The game
+// only reaches that when a freed line is armed again, since SX_Init holds the buffer already, while this
+// chain is rebuilt on an engine switch and on a project load - so check_reverb sets the period after the
+// arm call, the way the stereo line's caller does (:684).
 class AlphaRoomState {
 public:
     explicit AlphaRoomState(float sample_rate);

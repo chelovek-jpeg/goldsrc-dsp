@@ -93,13 +93,23 @@ void AlphaRoomState::check_reverb(const RoomPreset& p) {
                     delay = kMaxReverbDelay;
 
                 const int delay_samples = static_cast<int>(delay * static_cast<double>(speed_));
-                d.mod = (i == kReverb ? kReverbModPeriod1 : kReverbModPeriod2) * (speed_ / kBaseSpeed);
-                d.mod_cur = d.mod;
 
                 if (!d.active()) {
                     d.delay_samples = delay_samples;
                     init_line(i, kMaxReverbDelay);
                 }
+
+                // The period goes down after the arm call, where SXDLY_CheckNewStereoDelayVal puts its own
+                // (snd_mix.c:684), rather than before it as SXRVB_CheckNewReverbVal does (:942, :950).
+                // SXDLY_Init ends by zeroing it (:601), so the engine's order leaves a line armed from
+                // nothing at mod == 0, and reverb_line gates its re-pick on that period rather than the
+                // countdown (:1036) - the read position then jumps every SXRVB_XFADE forever. The game
+                // reaches that only when a freed line is armed again, because SX_Init already holds the
+                // buffer; this chain is rebuilt on every engine switch and project load, which makes the
+                // rare case the normal one. A surviving period is what a moved size gives an active line
+                // already, so an armed line starts on the quiet tail.
+                d.mod = (i == kReverb ? kReverbModPeriod1 : kReverbModPeriod2) * (speed_ / kBaseSpeed);
+                d.mod_cur = d.mod;
 
                 // prevsamples is read after that, so a line armed for the first time starts at the new
                 // length without a crossfade, and a length that rounds to nothing frees it again.
@@ -109,9 +119,21 @@ void AlphaRoomState::check_reverb(const RoomPreset& p) {
                     if (d.output_xf < 0)
                         d.output_xf += d.max_samples;
                     d.xfade = kReverbXfade;
+                    // The engine writes pdly->delaysamples only on the branch above and leaves the crossfade
+                    // branch holding the length the line was first armed at (snd_mix.c:959 against :963-971).
+                    // Every later change is measured against that stale number, so a size and the size it was
+                    // armed with look equal and the crossfade is skipped: the line goes on playing the length
+                    // it last moved to, which is why one preset's room arrives as the previous one's. The
+                    // field is also what reverb_line draws its random offsets from, so a stale one moves the
+                    // flutter off the length the line actually has.
+                    d.delay_samples = delay_samples;
                 }
 
-                if (!prev_samples)
+                // Tested against the length just picked rather than the one read beforehand: the two differ
+                // only when an active line is being taken down to nothing, and that line would otherwise
+                // crossfade to a read position on top of its own write position and spend the whole buffer
+                // as one delay, which is the tail that repeats forever instead of decaying.
+                if (!delay_samples)
                     free_line(i);
             }
         }
@@ -151,6 +173,10 @@ void AlphaRoomState::check_stereo(const RoomPreset& p) {
         if (d.output_xf < 0)
             d.output_xf += d.max_samples;
         d.xfade = kStereoXfade;
+        // The engine's crossfade branch leaves the field at the armed length (snd_mix.c:671-679), which
+        // is the same stale field the reverb skips its own crossfade on, and this line's random
+        // re-pick draws its offset from it.
+        d.delay_samples = delay_samples;
     }
 
     stereo_prev_ = value;
