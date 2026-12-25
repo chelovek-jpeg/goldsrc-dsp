@@ -7,10 +7,10 @@
 // the first on the same day.
 #define MAJOR_VERSION_INT 2026
 #define SUB_VERSION_INT 12
-#define RELEASE_NUMBER_INT 24
+#define RELEASE_NUMBER_INT 25
 #define BUILD_NUMBER_INT 0
 
-#define FULL_VERSION_STR "2026.12.24"
+#define FULL_VERSION_STR "2026.12.25"
 
 #define stringOriginalFilename "goldsrc_dsp.vst3"
 #if SMTG_PLATFORM_64
