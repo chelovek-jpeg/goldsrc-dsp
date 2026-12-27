@@ -1,0 +1,51 @@
+name: macos
+
+# The macOS build runs here because there is no Mac to build it on: the workflow compiles a universal
+# bundle with the script a contributor would run at home, and ci/mac-checks.sh walks the result and packs
+# goldsrc_dsp_mac.zip. Like the Linux run, this proves the bundle the loader and a host read - the SDK
+# validator ends the compile itself - and nothing here opens the editor on a screen.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach goldsrc_dsp_mac.zip to; empty keeps it on the run"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK is deliberately not committed here (see README), so the runner clones it pinned to the
+      # release this plug-in is built against.
+      - name: Get the VST3 SDK
+        run: git clone --recursive --depth 1 --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git vst3sdk
+
+      # Both architectures, so the one archive serves Apple silicon and Intel. A plain local run of the
+      # script builds the architecture of that machine alone.
+      - name: Build a universal Release bundle
+        env:
+          ARCHS: "arm64;x86_64"
+        run: ./build-mac.sh
+
+      - name: Check the bundle and pack the archive
+        run: sh ./ci/mac-checks.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goldsrc_dsp_mac
+          path: goldsrc_dsp_mac.zip
+
+      - name: Attach the archive to a release
+        if: ${{ github.event.inputs.release_tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.release_tag }}
+        run: gh release upload "$TAG" goldsrc_dsp_mac.zip --clobber

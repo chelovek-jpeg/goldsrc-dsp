@@ -9,10 +9,12 @@ come from the engine's own tables rather than from a generic reverb model.
 
 ## Installing
 
-Two archives, one per system: the plug-in binary is compiled for its own operating system, so take the
-one your DAW runs on and leave the other. Each holds the plug-in in both formats: `goldsrc_dsp.vst3` and
-`goldsrc_dsp.clap` - same DSP, same editor, same saved state, so a project can be moved between the two
-without losing the room. A host that reads CLAP (Reaper 7 onward) does it with fewer resources per instance.
+Three archives, one per system: the plug-in binary is compiled for its own operating system, so take the
+one your DAW runs on and leave the others. The Windows and Linux archives hold the plug-in in both formats:
+`goldsrc_dsp.vst3` and `goldsrc_dsp.clap` - same DSP, same editor, same saved state, so a project can be
+moved between the two without losing the room. A host that reads CLAP (Reaper 7 onward) does it with fewer
+resources per instance. macOS gets the VST3 alone, because the CLAP editor knows how to embed into a Win32
+or an X11 window and into nothing else.
 
 ### Windows
 
@@ -43,8 +45,27 @@ the plug-in - in `Contents/Resources/Fonts` inside the bundle and in `Fonts` ins
 
 ### macOS
 
-There is no prebuilt archive for macOS: build the plug-in from source, as described under
-[Building](#macos-1). The macOS build is the VST3 alone.
+1. Download [`goldsrc_dsp_mac.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp_mac.zip) and extract it.
+2. Move the `goldsrc_dsp.vst3` folder into `~/Library/Audio/Plug-Ins/VST3`, creating the folder first if it
+   is not there:
+
+   ```
+   mkdir -p ~/Library/Audio/Plug-Ins/VST3
+   ```
+
+3. Open your DAW and rescan plugins.
+
+The archive is one bundle for both kinds of Mac - built for arm64 and x86_64 at once - and it carries the
+Inconsolata the skin falls back to in `Contents/Resources/Fonts`, so nothing has to be installed for the
+editor either. Its signature is an ad-hoc one, which is what `build-mac.sh` makes, and a downloaded bundle
+that is neither Developer ID signed nor notarized is one macOS looks at askance. If a rescan leaves the
+plug-in out, take the quarantine flag off the folder the download brought:
+
+```
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/goldsrc_dsp.vst3
+```
+
+A bundle built on that same Mac needs none of this, because it was never downloaded.
 
 ![The editor on the "21: Big: 2" room](scr2.png)
 
@@ -132,8 +153,11 @@ ARCHS="arm64;x86_64" ./build-mac.sh
 ```
 
 The signature is an ad-hoc one, meant for the Mac that built the bundle and not for handing it to other
-people. There is no CLAP build on macOS: the editor embedding and the skin lookup in `cpp/clap/` know only
-Windows and X11.
+people; the published archive is signed no differently, which is why the Installing section tells a recipient
+to clear the quarantine flag. That archive comes from `.github/workflows/macos.yml`, which runs this script
+with `ARCHS="arm64;x86_64"` over a fresh SDK checkout and packs the bundle the script staged, so the download
+is built from a commit of this repository rather than from somebody's machine. There is no CLAP build on
+macOS: the editor embedding and the skin lookup in `cpp/clap/` know only Windows and X11.
 
 ## Layout
 
