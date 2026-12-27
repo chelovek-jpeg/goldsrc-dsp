@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25.0)
 
-project(goldsrc_dsp VERSION 2026.12.25 LANGUAGES CXX)
+project(goldsrc_dsp VERSION 2026.12.27 LANGUAGES CXX)
 
 # VSTGUI enables Objective-C++ down in its own subdirectory, which leaves the SDK targets next to it with .mm
 # sources and no rule to compile them ("Missing variable is: CMAKE_OBJCXX_COMPILE_OBJECT") under every macOS
