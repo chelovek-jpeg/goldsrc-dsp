@@ -2,6 +2,13 @@ cmake_minimum_required(VERSION 3.25.0)
 
 project(goldsrc_dsp VERSION 2026.12.25 LANGUAGES CXX)
 
+# VSTGUI enables Objective-C++ down in its own subdirectory, which leaves the SDK targets next to it with .mm
+# sources and no rule to compile them ("Missing variable is: CMAKE_OBJCXX_COMPILE_OBJECT") under every macOS
+# generator but Xcode. Enabled here, at the top, all of them inherit it.
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -39,12 +46,24 @@ set(hldsp_sources
 )
 
 # The version resource is a Windows .rc: a Linux shared object has no resource directory to hold it,
-# and the bundle already carries the same version in moduleinfo.json and in the class factory.
-if(NOT SMTG_LINUX)
+# and the bundle already carries the same version in moduleinfo.json and in the class factory. The same goes
+# for macOS, where Info.plist is the version resource.
+if(SMTG_WIN)
     list(APPEND hldsp_sources resource/info.rc)
 endif()
 
 smtg_add_vst3plugin(goldsrc_dsp ${hldsp_sources})
+
+# Info.plist of the macOS bundle. The SDK's smtg_target_set_bundle fills these for the Xcode generator only,
+# and build-mac.sh uses makefiles, so the properties CMake writes the file from are set here directly.
+if(SMTG_MAC)
+    set_target_properties(goldsrc_dsp PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.chelovek-jpeg.goldsrc-dsp"
+        MACOSX_BUNDLE_BUNDLE_NAME "GoldSrc DSP"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    )
+endif()
 
 # Order matters here on Linux, where both are static archives that the linker walks once, left to
 # right: vstgui_support holds vstguieditor.cpp, which asks for IPluginFactoryInternal::iid
@@ -96,9 +115,9 @@ smtg_target_add_plugin_resources(goldsrc_dsp
 
 # Consolas ships with Windows and cannot be redistributed here, so the skin names Inconsolata as the
 # alternative family (hldsp.uidesc). VSTGUI's Linux backend hands exactly this directory to fontconfig
-# before it resolves a name (vstgui/lib/platform/linux/cairofont.cpp), and it reads it only on Linux,
-# so the fonts travel in the Linux bundle alone.
-if(SMTG_LINUX)
+# before it resolves a name (vstgui/lib/platform/linux/cairofont.cpp), and its macOS backend registers the
+# same Fonts folder of the bundle (vstgui/lib/platform/mac/cfontmac.mm), so the fonts travel in both.
+if(SMTG_LINUX OR SMTG_MAC)
     smtg_target_add_plugin_resources(goldsrc_dsp
         OUTPUT_SUBDIRECTORY Fonts
         RESOURCES
@@ -106,6 +125,12 @@ if(SMTG_LINUX)
             resource/Fonts/Inconsolata-Bold.otf
             resource/Fonts/OFL.txt
     )
+endif()
+
+# The CLAP side only knows how to embed into Win32 and X11 windows and how to find its skin on those two
+# systems (cpp/clap/clapgui.cpp, cpp/clap/entry.cpp), so macOS gets the VST3 alone.
+if(SMTG_MAC)
+    return()
 endif()
 
 # ---------------------------------------------------------------------------
