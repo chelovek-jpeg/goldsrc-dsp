@@ -32,12 +32,20 @@ for arch in arm64 x86_64; do
 done
 
 echo "== the entry points a host looks up =="
-nm -gU "$bin" | tee /tmp/exports.log
-for symbol in ModuleEntry ModuleExit GetPluginFactory; do
-    if ! grep -q " _$symbol\$" /tmp/exports.log; then
-        echo "NOT EXPORTED: $symbol"
-        exit 1
-    fi
+# The macOS module entry names are bundleEntry and bundleExit (macmain.cpp:40), not the ModuleEntry and
+# ModuleExit of the Windows and Linux ones; public.sdk/source/main/macexport.exp lists exactly the three
+# symbols a host resolves out of the bundle. Checked per architecture: nm on a fat file reads one slice,
+# and lipo -thin is how the other one is handed to it.
+for arch in arm64 x86_64; do
+    lipo "$bin" -thin "$arch" -output "/tmp/thin-$arch"
+    nm -gU "/tmp/thin-$arch" > "/tmp/exports-$arch.log"
+    for symbol in bundleEntry bundleExit GetPluginFactory; do
+        if ! grep -q " _$symbol\$" "/tmp/exports-$arch.log"; then
+            echo "NOT EXPORTED FROM $arch: $symbol"
+            exit 1
+        fi
+    done
+    echo "$arch exports bundleEntry, bundleExit, GetPluginFactory"
 done
 
 echo "== the floor the bundle asks to run on =="
