@@ -6,6 +6,7 @@
 # a single file with its skin folder next to this one, the same way the bundle does.
 /cpp/build/
 /cpp/build-linux/
+/cpp/build-mac/
 /cpp/build.stale-state/
 /goldsrc_dsp*.vst3/
 /goldsrc_dsp.clap

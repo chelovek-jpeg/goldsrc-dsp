@@ -41,6 +41,11 @@ The Linux build is x86_64. Where the editor's font is absent it draws with the I
 the plug-in - in `Contents/Resources/Fonts` inside the bundle and in `Fonts` inside
 `goldsrc_dsp.clap.resources` - so nothing has to be installed for it either.
 
+### macOS
+
+There is no prebuilt archive for macOS: build the plug-in from source, as described under
+[Building](#macos-1). The macOS build is the VST3 alone.
+
 ![The editor on the "21: Big: 2" room](scr2.png)
 
 ## Fork of hl-dsp-vst
@@ -112,6 +117,24 @@ instantiates them and runs the conformance suite, and a failed test stops the bu
 `goldsrc_dsp_linux.zip`; the same workflow started by hand with a release tag attaches that archive to
 the release.
 
+### macOS
+
+macOS 13.3 or newer, with the same `vst3sdk/` checkout as above, CMake >= 3.25 and a full Xcode - the
+Command Line Tools alone are not enough for the SDK. `build-mac.sh` configures `cpp/` into `cpp/build-mac`,
+builds Release, copies `goldsrc_dsp.vst3` into the project root, signs it and installs it into
+`~/Library/Audio/Plug-Ins/VST3`, which needs no administrator rights.
+
+It builds for the architecture of the Mac it runs on. For one bundle that runs on both Apple silicon and
+Intel:
+
+```
+ARCHS="arm64;x86_64" ./build-mac.sh
+```
+
+The signature is an ad-hoc one, meant for the Mac that built the bundle and not for handing it to other
+people. There is no CLAP build on macOS: the editor embedding and the skin lookup in `cpp/clap/` know only
+Windows and X11.
+
 ## Layout
 
 - `cpp/dsp/` - the room engine: reverb, delay, amplitude modulation, resampler, stages of the Alpha path
@@ -120,7 +143,7 @@ the release.
   VST3 processor, controller and editor be driven through CLAP calls instead of VST3 ones, and the event loop
   the Linux editor runs on because a CLAP host does not hand one over. Nothing in `cpp/plugin/` or
   `cpp/dsp/` knows which format loaded it
-- `cpp/resource/` - the editor skin (`hldsp.uidesc`), `info.rc`, and the font the Linux editor falls back to
+- `cpp/resource/` - the editor skin (`hldsp.uidesc`), `info.rc`, and the font the Linux and macOS editors fall back to
 - `cpp/params.h`, `cpp/params.cpp`, `cpp/preset_state.*`, `cpp/factory_tables.h` - parameters, saved state, tables
 - `clap/` - the CLAP headers, vendored
 - `assets/` - the 29 preset pictures, copied into the bundle's `Contents/Resources` and into
@@ -144,10 +167,10 @@ Alexandre BIQUE under the MIT license, whose text is kept verbatim in `clap/LICE
 every copy of them. Only headers of that tree are used, and the format name and the `.clap` extension
 belong to the CLAP project itself (https://github.com/free-audio/clap).
 
-The editor is drawn in Consolas, which belongs to Microsoft and may not be redistributed, and a Linux
-machine has no copy of it to fall back on. So the Linux bundle carries Inconsolata
+The editor is drawn in Consolas, which belongs to Microsoft and may not be redistributed, and a Linux or
+macOS machine cannot be expected to have a copy of it. So the Linux and macOS bundles carry Inconsolata
 (https://github.com/cyrealtype/Inconsolata), copyright 2006 The Inconsolata Project Authors, under the
 SIL Open Font License 1.1, whose text is kept verbatim in `cpp/resource/Fonts/OFL.txt` and travels in
 the bundle. The skin asks for Consolas first and names Inconsolata only as the alternative, so Windows
-- and a Linux that really has Consolas - is drawn exactly as before. Inconsolata measures 0.50 em per
+- and a Linux or macOS machine that really has Consolas - is drawn exactly as before. Inconsolata measures 0.50 em per
 cell against Consolas' 0.55, so a label that fit before cannot overflow the rect it was fitted to.

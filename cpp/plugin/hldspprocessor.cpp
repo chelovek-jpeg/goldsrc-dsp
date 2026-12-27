@@ -220,8 +220,12 @@ tresult PLUGIN_API HLRoomProcessor::process(Vst::ProcessData& data)
         }
     }
 
+    // A parameter flush: the host may hand over no samples and no buses at all, with both pointers null.
+    if (data.numSamples <= 0 || data.numInputs <= 0 || data.numOutputs <= 0 || !data.inputs || !data.outputs)
+        return kResultTrue;
+
     const int32 num_channels = data.outputs[0].numChannels;
-    if (data.numSamples <= 0 || (num_channels != 1 && num_channels != 2))
+    if (num_channels != 1 && num_channels != 2)
         return kResultTrue;
 
     // Structural changes use the unmodulated plain values, once per block, like the Rust process().
