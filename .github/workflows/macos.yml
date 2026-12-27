@@ -17,10 +17,12 @@ on:
 
 jobs:
   build:
-    # Apple silicon images are not offered to this account: a job that asks for one ends before its first
-    # step with "The configuration 'macos-14-arm64-us-default' is not supported". The Intel image builds
-    # both architectures anyway, because CMAKE_OSX_ARCHITECTURES cross-compiles arm64 from it.
-    runs-on: macos-13
+    # macOS 13 and 14 images are retired, and a job on a retired label is never given a machine: it sits in
+    # "queued" with no steps and no annotation. The Apple-silicon labels are worse - they end before their
+    # first step with "The configuration 'macos-14-arm64-us-default' is not supported" for this account.
+    # macos-15 is the newest Intel image still supported, and it builds both architectures anyway, because
+    # CMAKE_OSX_ARCHITECTURES cross-compiles arm64 from it.
+    runs-on: macos-15
     permissions:
       contents: write
     steps:
