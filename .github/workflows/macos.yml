@@ -17,7 +17,10 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    # Apple silicon images are not offered to this account: a job that asks for one ends before its first
+    # step with "The configuration 'macos-14-arm64-us-default' is not supported". The Intel image builds
+    # both architectures anyway, because CMAKE_OSX_ARCHITECTURES cross-compiles arm64 from it.
+    runs-on: macos-13
     permissions:
       contents: write
     steps:
