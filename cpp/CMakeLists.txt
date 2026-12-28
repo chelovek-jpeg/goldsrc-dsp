@@ -181,12 +181,15 @@ if(SMTG_MAC)
         POSITION_INDEPENDENT_CODE ON
     )
 
-    # C++20 is Apple's demand, not ours: AUBase.cpp sorts with std::ranges and AUUtility.h declares a
-    # concept. That header is reached from auwrapper.mm too, so the Objective-C++ half needs the same
+    # C++23 is Apple's demand, not ours: AudioUnitSDK 1.4.0 lists the raise in its own changelog, "C++
+    # language version to C++23 for std::expected", and AUUtility.h:785 names that type unconditionally -
+    # Unexpected, and ExpectedPtr's base class - so every declaration built on them, down to AUBuffer.h,
+    # fails without it. AUBase.cpp sorts with std::ranges and AUUtility.h declares a concept on top.
+    # auwrapper.mm reaches the same header through MusicDeviceBase.h, so the Objective-C++ half needs the same
     # standard, and CMake only takes the ObjC++ standard from a variable this project never sets - hence the
-    # explicit flag.
-    target_compile_features(goldsrc_dsp_au PRIVATE cxx_std_20)
-    target_compile_options(goldsrc_dsp_au PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-std=gnu++20>)
+    # explicit flag. AppleClang still spells C++23 by the name clang 15 gave it.
+    target_compile_features(goldsrc_dsp_au PRIVATE cxx_std_23)
+    target_compile_options(goldsrc_dsp_au PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-std=gnu++2b>)
 
     # SMTG_AUWRAPPER_USES_AUSDK switches the wrapper from the retired CoreAudio sample tree to Apple's
     # headers (auwrapper.h:21). CA_USE_AUDIO_PLUGIN_ONLY=0 is the helper's own value, with its note that 1

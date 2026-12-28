@@ -161,6 +161,10 @@ the Apache-2.0 base classes the wrapper derives from, in `AudioUnitSDK/` next to
 git clone --depth 1 https://github.com/apple/AudioUnitSDK.git AudioUnitSDK
 ```
 
+That tree is built as C++23 - version 1.4.0 of it asks for `std::expected` - so compiling it wants the libc++
+of Xcode 15 or newer. The deployment floor above is untouched by that: the standard is a compile-time demand,
+and the component still runs on macOS 13.3.
+
 `build-mac.sh` configures `cpp/` into `cpp/build-mac`, builds Release, copies `goldsrc_dsp.vst3` and
 `goldsrc_dsp.component` into the project root, signs them and installs them into
 `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/Components`, which needs no administrator
