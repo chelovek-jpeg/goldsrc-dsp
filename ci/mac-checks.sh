@@ -117,6 +117,23 @@ user_components="$HOME/Library/Audio/Plug-Ins/Components"
 mkdir -p "$user_components"
 rm -rf "$user_components/goldsrc_dsp.component"
 cp -R "$au" "$user_components"
+
+# auval does not read the folder, it asks the registration daemon, and that daemon answers from the scan the
+# machine made when it started - so a component this run just installed is not in its list yet, and "-v" then
+# reports "Cannot get Component's Name strings", "retrieving Component Version: -50" and "didn't find the
+# component". Those three lines say nothing about the plug-in; the daemon is restarted to force a rescan, and
+# the wait is bounded because the rescan of every unit on the machine takes a moment.
+killall -9 AudioComponentRegistrar 2>/dev/null || true
+tries=0
+until "$auval" -a | grep -q GoldSrc; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 12 ]; then
+        echo "the daemon never listed this bundle; auval -a answers with $( "$auval" -a | wc -l ) lines"
+        exit 1
+    fi
+    sleep 5
+done
+
 "$auval" -v aufx hlds GldS
 
 echo "== the archive =="
