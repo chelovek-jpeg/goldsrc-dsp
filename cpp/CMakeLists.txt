@@ -170,12 +170,16 @@ if(SMTG_MAC)
         "${AUNITSDK_DIR}/src/AudioUnitSDK/AUMIDIBase.cpp"
     )
 
-    # A bundle whose extension is .component and whose binary is Contents/MacOS/goldsrc_dsp, the name
-    # CFBundleExecutable in the plist above points at.
+    # A bundle whose folder is .component and whose binary is Contents/MacOS/goldsrc_dsp, the name
+    # CFBundleExecutable in the plist above points at. The folder is named by BUNDLE_EXTENSION and not by
+    # SUFFIX: asked the other way round, the link line came out as
+    # "lib/Release/goldsrc_dsp.bundle/Contents/MacOS/goldsrc_dsp" - the extension was ignored and CMake used
+    # its own default. PREFIX stays empty because a MODULE library would otherwise be
+    # Contents/MacOS/libgoldsrc_dsp, which no host looks up.
     set_target_properties(goldsrc_dsp_au PROPERTIES
         OUTPUT_NAME goldsrc_dsp
         PREFIX ""
-        SUFFIX ".component"
+        BUNDLE_EXTENSION "component"
         BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/au/Info.plist"
         POSITION_INDEPENDENT_CODE ON
