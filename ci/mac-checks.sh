@@ -4,7 +4,8 @@
 # host looks up, the floor the bundle asks to run on, and the signature it travels under. Loading is not
 # checked here: the SDK runs its own validator as a post-build step of the plug-in target
 # (SMTG_AddVST3Library.cmake:198), so the build above already ended with it, the way ci/linux-container.sh
-# does for Linux.
+# does for Linux. The Audio Unit component gets the same treatment from Apple's side, with auval standing in
+# for the VST3 validator.
 set -e
 
 bin=goldsrc_dsp.vst3/Contents/MacOS/goldsrc_dsp
@@ -57,7 +58,68 @@ echo "== the signature =="
 codesign --verify --deep --verbose=2 goldsrc_dsp.vst3
 codesign -dvv goldsrc_dsp.vst3 2>&1 | grep -E "^Identifier|^Signature"
 
+echo "== the Audio Unit component =="
+# The component is Steinberg's wrapper around the bundle above, so it has to carry that bundle inside it
+# under the name the wrapper looks the resource up by (auwrapper.mm:733 asks CFBundleCopyResourceURL for
+# "plugin.vst3"), and export the one symbol the AudioComponent description in Info.plist names.
+au=goldsrc_dsp.component
+au_bin=$au/Contents/MacOS/goldsrc_dsp
+ls -l "$au_bin"
+for file in Info.plist PkgInfo \
+            Resources/plugin.vst3/Contents/MacOS/goldsrc_dsp \
+            Resources/plugin.vst3/Contents/Resources/hldsp.uidesc \
+            Resources/plugin.vst3/Contents/Resources/28.png \
+            Resources/plugin.vst3/Contents/Resources/Fonts/Inconsolata-Regular.otf \
+            Resources/LICENSE-AudioUnitSDK.txt; do
+    if [ ! -e "$au/Contents/$file" ]; then
+        echo "MISSING: $au/Contents/$file"
+        exit 1
+    fi
+done
+
+echo "== what the component registers itself as =="
+# auval and Logic both key on this triple, so the strings are checked against what the file in
+# cpp/resource/au-info.plist.in says rather than against this script.
+/usr/libexec/PlistBuddy -c "Print :AudioComponents:0:type" -c "Print :AudioComponents:0:subtype" \
+    -c "Print :AudioComponents:0:manufacturer" -c "Print :AudioComponents:0:factoryFunction" \
+    -c "Print :AudioComponents:0:name" -c "Print :CFBundleExecutable" -c "Print :CFBundleVersion" \
+    "$au/Contents/Info.plist"
+if [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$au/Contents/Info.plist")" != "goldsrc_dsp" ]; then
+    echo "CFBundleExecutable does not name the binary in Contents/MacOS"
+    exit 1
+fi
+
+echo "== both architectures, and the factory a host calls =="
+for arch in arm64 x86_64; do
+    if ! lipo -archs "$au_bin" | tr ' ' '\n' | grep -qx "$arch"; then
+        echo "NOT BUILT FOR: $arch"
+        exit 1
+    fi
+    lipo "$au_bin" -thin "$arch" -output "/tmp/au-thin-$arch"
+    if ! nm -gU "/tmp/au-thin-$arch" | grep -q " _AUWrapperFactory\$"; then
+        echo "NOT EXPORTED FROM $arch: AUWrapperFactory"
+        exit 1
+    fi
+done
+echo "arm64 and x86_64 both export AUWrapperFactory"
+
+echo "== Apple's own conformance test =="
+# auval is Apple's tool, and it is the same check Logic runs before it lets a unit into a project, so a
+# component that passes it here is one a host will not refuse to instantiate. Installed into the user
+# plug-ins folder first, which is where the Component Manager scans; the signature is ad-hoc, as it is for
+# the VST3, so the files get their quarantine flags cleared here rather than by the recipient.
+auval=$(command -v auval || echo "/Applications/Xcode.app/Contents/Developer/usr/bin/auval")
+if [ ! -x "$auval" ]; then
+    echo "auval was not found on PATH nor in the Xcode developer dir"
+    exit 1
+fi
+user_components="$HOME/Library/Audio/Plug-Ins/Components"
+mkdir -p "$user_components"
+rm -rf "$user_components/goldsrc_dsp.component"
+cp -R "$au" "$user_components"
+"$auval" -v aufx hlds GldS
+
 echo "== the archive =="
 rm -f goldsrc_dsp_mac.zip
-zip -qry goldsrc_dsp_mac.zip goldsrc_dsp.vst3
+zip -qry goldsrc_dsp_mac.zip goldsrc_dsp.vst3 goldsrc_dsp.component
 ls -l goldsrc_dsp_mac.zip

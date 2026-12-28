@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    The Info.plist of the Audio Unit component, filled in by CMake (cpp/CMakeLists.txt) into the build tree,
+    where it becomes the bundle's Contents/Info.plist verbatim: no ${} placeholders are left in it, because
+    build-mac.sh configures with makefiles and only the Xcode generator substitutes those.
+
+    The four-character codes below are what a host identifies this audio unit by, together with "type". They
+    are not derived from anything else in the project: the VST3 side uses the 16-character UID in
+    cpp/plugin/hldspids.h. Changing subtype or manufacturer later makes a different plug-in as far as Logic
+    and auval are concerned, so every project that already holds this one would lose it.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>goldsrc_dsp</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.chelovek-jpeg.goldsrc-dsp.au</string>
+	<key>CFBundleName</key>
+	<string>GoldSrc DSP</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>@PROJECT_VERSION@</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@PROJECT_VERSION@</string>
+	<key>CSResourcesFileMapped</key>
+	<string>yes</string>
+	<key>AudioComponents</key>
+	<array>
+		<dict>
+			<key>description</key>
+			<string>GoldSrc DSP</string>
+			<key>factoryFunction</key>
+			<string>AUWrapperFactory</string>
+			<key>manufacturer</key>
+			<string>GldS</string>
+			<key>name</key>
+			<string>TheEVolk &amp; JPEG: GoldSrc DSP</string>
+			<key>subtype</key>
+			<string>hlds</string>
+			<key>type</key>
+			<string>aufx</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<!--
+	    The channel counts the wrapper is allowed to be instantiated with. This repeats by hand what
+	    HLRoomProcessor::initialize and HLRoomProcessor::setBusArrangements say in C++ (cpp/plugin/
+	    hldspprocessor.cpp:31 and :41): a stereo main pair by default, and one-bus-in/one-bus-out with either
+	    a mono or a stereo arrangement. An Audio Unit host reads the numbers from here and never calls
+	    setBusArrangements, so a change to the buses of the processor has to be repeated in this array in the
+	    same commit.
+	-->
+	<key>AudioUnit SupportedNumChannels</key>
+	<array>
+		<dict>
+			<key>Inputs</key>
+			<string>2</string>
+			<key>Outputs</key>
+			<string>2</string>
+		</dict>
+		<dict>
+			<key>Inputs</key>
+			<string>1</string>
+			<key>Outputs</key>
+			<string>1</string>
+		</dict>
+	</array>
+</dict>
+</plist>

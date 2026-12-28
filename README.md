@@ -1,7 +1,7 @@
 # GoldSrc DSP
 
-A VST3 and CLAP effect that puts audio through the room DSP and the resampler of the GoldSrc engine -
-the `room_type (env_sound)` reverb from Half-Life.
+A VST3, CLAP and Audio Unit effect that puts audio through the room DSP and the resampler of the GoldSrc
+engine - the `room_type (env_sound)` reverb from Half-Life.
 The rows are the engine's preset indices, and the reverb and delay values
 come from the engine's own tables rather than from a generic reverb model.
 
@@ -13,7 +13,8 @@ Three archives, one per system: the plug-in binary is compiled for its own opera
 one your DAW runs on and leave the others. The Windows and Linux archives hold the plug-in in both formats:
 `goldsrc_dsp.vst3` and `goldsrc_dsp.clap` - same DSP, same editor, same saved state, so a project can be
 moved between the two without losing the room. A host that reads CLAP (Reaper 7 onward) does it with fewer
-resources per instance. macOS gets the VST3 alone, because the CLAP editor knows how to embed into a Win32
+resources per instance. The macOS archive holds the VST3 and the Audio Unit (`goldsrc_dsp.component`, which is
+what Logic Pro and GarageBand load); no CLAP, because the CLAP editor knows how to embed into a Win32
 or an X11 window and into nothing else.
 
 ### Windows
@@ -46,11 +47,15 @@ the plug-in - in `Contents/Resources/Fonts` inside the bundle and in `Fonts` ins
 ### macOS
 
 1. Download [`goldsrc_dsp_mac.zip`](https://github.com/chelovek-jpeg/goldsrc-dsp/releases/latest/download/goldsrc_dsp_mac.zip) and extract it.
-2. Move the `goldsrc_dsp.vst3` folder into `~/Library/Audio/Plug-Ins/VST3`, creating the folder first if it
-   is not there:
+2. It holds two formats. Move the one your DAW reads, creating the folder first if it is not there:
+
+   | DAW | folder | what goes in it |
+   | :-- | :----- | :-------------- |
+   | anything that reads VST3 | `~/Library/Audio/Plug-Ins/VST3` | `goldsrc_dsp.vst3` |
+   | Logic Pro, GarageBand | `~/Library/Audio/Plug-Ins/Components` | `goldsrc_dsp.component` |
 
    ```
-   mkdir -p ~/Library/Audio/Plug-Ins/VST3
+   mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
    ```
 
 3. Open your DAW and rescan plugins.
@@ -63,9 +68,17 @@ plug-in out, take the quarantine flag off the folder the download brought:
 
 ```
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/goldsrc_dsp.vst3
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/goldsrc_dsp.component
 ```
 
 A bundle built on that same Mac needs none of this, because it was never downloaded.
+
+The Audio Unit is Steinberg's own wrapper from the VST3 SDK: the `.component` carries `goldsrc_dsp.vst3`
+inside it as `Contents/Resources/plugin.vst3` and drives that same module, so the room, the parameters, the
+presets and the editor window are one piece of code in both formats, not two implementations. It is a
+stereo effect with a mono variant, registered as `aufx` `hlds` `GldS`, and it is checked with Apple's `auval`
+in the macOS workflow - the same conformance test Logic runs before it lets a unit into a project. Nobody has
+run it in Logic, because there is no Mac here; a report of what the window looks like there is welcome.
 
 ![The editor on the "21: Big: 2" room](scr2.png)
 
@@ -141,9 +154,17 @@ the release.
 ### macOS
 
 macOS 13.3 or newer, with the same `vst3sdk/` checkout as above, CMake >= 3.25 and a full Xcode - the
-Command Line Tools alone are not enough for the SDK. `build-mac.sh` configures `cpp/` into `cpp/build-mac`,
-builds Release, copies `goldsrc_dsp.vst3` into the project root, signs it and installs it into
-`~/Library/Audio/Plug-Ins/VST3`, which needs no administrator rights.
+Command Line Tools alone are not enough for the SDK. The Audio Unit target also needs Apple's AudioUnitSDK,
+the Apache-2.0 base classes the wrapper derives from, in `AudioUnitSDK/` next to `vst3sdk/`:
+
+```
+git clone --depth 1 https://github.com/apple/AudioUnitSDK.git AudioUnitSDK
+```
+
+`build-mac.sh` configures `cpp/` into `cpp/build-mac`, builds Release, copies `goldsrc_dsp.vst3` and
+`goldsrc_dsp.component` into the project root, signs them and installs them into
+`~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/Components`, which needs no administrator
+rights.
 
 It builds for the architecture of the Mac it runs on. For one bundle that runs on both Apple silicon and
 Intel:
@@ -155,8 +176,10 @@ ARCHS="arm64;x86_64" ./build-mac.sh
 The signature is an ad-hoc one, meant for the Mac that built the bundle and not for handing it to other
 people; the published archive is signed no differently, which is why the Installing section tells a recipient
 to clear the quarantine flag. That archive comes from `.github/workflows/macos.yml`, which runs this script
-with `ARCHS="arm64;x86_64"` over a fresh SDK checkout and packs the bundle the script staged, so the download
-is built from a commit of this repository rather than from somebody's machine. There is no CLAP build on
+with `ARCHS="arm64;x86_64"` over fresh checkouts of both SDKs and packs what the script staged, so the download
+is built from a commit of this repository rather than from somebody's machine. `ci/mac-checks.sh` then walks
+the two bundles the way the Linux run walks them - both architectures in each binary, the entry points a host
+resolves, the resources the skin reads - and runs Apple's `auval` over the component. There is no CLAP build on
 macOS: the editor embedding and the skin lookup in `cpp/clap/` know only Windows and X11.
 
 ## Layout
@@ -167,7 +190,8 @@ macOS: the editor embedding and the skin lookup in `cpp/clap/` know only Windows
   VST3 processor, controller and editor be driven through CLAP calls instead of VST3 ones, and the event loop
   the Linux editor runs on because a CLAP host does not hand one over. Nothing in `cpp/plugin/` or
   `cpp/dsp/` knows which format loaded it
-- `cpp/resource/` - the editor skin (`hldsp.uidesc`), `info.rc`, and the font the Linux and macOS editors fall back to
+- `cpp/resource/` - the editor skin (`hldsp.uidesc`), `info.rc`, `au-info.plist.in` (the registration the
+  Audio Unit component is built from) and the font the Linux and macOS editors fall back to
 - `cpp/params.h`, `cpp/params.cpp`, `cpp/preset_state.*`, `cpp/factory_tables.h` - parameters, saved state, tables
 - `clap/` - the CLAP headers, vendored
 - `assets/` - the 29 preset pictures, copied into the bundle's `Contents/Resources` and into
@@ -184,6 +208,13 @@ text travel with copies and substantial portions of that code.
 The Steinberg VST3 SDK is not part of either: it is a separate checkout in `vst3sdk/`, MIT-licensed
 by Steinberg Media Technologies GmbH, which is likewise compatible with GPL-3. Nothing of it is
 redistributed here, and `vst3sdk/VST3_Usage_Guidelines.pdf` governs the use of the VST name.
+
+The Audio Unit build is a second exception of the same kind: it compiles Apple's AudioUnitSDK base classes
+(https://github.com/apple/AudioUnitSDK) into `goldsrc_dsp.component`, and those are Apache-2.0, which is
+compatible with GPL-3 in this direction. That license is not committed here either - `build-mac.sh` clones it
+into `AudioUnitSDK/` - so the text is copied out of that checkout into
+`goldsrc_dsp.component/Contents/Resources/LICENSE-AudioUnitSDK.txt` at build time and travels inside the
+component, which is where the code it covers lives.
 
 The CLAP headers are the exception: they are committed here, in `clap/`, because a plug-in is written
 against them and nothing has to be downloaded to build. They are CLAP 1.2.11, copyright (c) 2021

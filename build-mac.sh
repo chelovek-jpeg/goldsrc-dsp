@@ -1,7 +1,8 @@
 #!/bin/sh
-# The macOS counterpart of build.sh: configure, build Release, sign the VST3 bundle for this machine and
-# install it into ~/Library/Audio/Plug-Ins/VST3, which needs no administrator rights.
-# VST3 only - see the note above the CLAP target in cpp/CMakeLists.txt.
+# The macOS counterpart of build.sh: configure, build Release, sign the VST3 bundle and the Audio Unit
+# component for this machine and install them into ~/Library/Audio/Plug-Ins/VST3 and .../Components, which
+# needs no administrator rights.
+# No CLAP - see the note above the CLAP target in cpp/CMakeLists.txt.
 set -e
 cd "$(dirname "$0")"
 
@@ -14,6 +15,12 @@ fi
 if [ ! -f vst3sdk/CMakeLists.txt ]; then
     echo "vst3sdk/ is missing. Run:"
     echo "  git clone --recursive --depth 1 --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git vst3sdk"
+    exit 1
+fi
+# Apple's base classes, which the AU half of cpp/CMakeLists.txt compiles into the component (Apache-2.0).
+if [ ! -f AudioUnitSDK/include/AudioUnitSDK/AUBase.h ]; then
+    echo "AudioUnitSDK/ is missing. Run:"
+    echo "  git clone --depth 1 https://github.com/apple/AudioUnitSDK.git AudioUnitSDK"
     exit 1
 fi
 
@@ -55,5 +62,32 @@ mkdir -p "$target"
 rm -rf "$target/goldsrc_dsp.vst3"
 cp -R goldsrc_dsp.vst3 "$target"
 
+# The Audio Unit component. The build already copied the bundle above into its Contents/Resources as
+# plugin.vst3, which is the name the wrapper resolves, so what is left here is the license texts and the
+# signature - and, as above, the signature goes last.
+cmake --build cpp/build-mac --target goldsrc_dsp_au -j"$(sysctl -n hw.ncpu)"
+
+component=$(find cpp/build-mac -type d -name goldsrc_dsp.component -print -quit)
+if [ ! -f "$component/Contents/MacOS/goldsrc_dsp" ]; then
+    echo "BUILD FAILED - no $component"
+    exit 1
+fi
+
+rm -rf goldsrc_dsp.component
+cp -R "$component" goldsrc_dsp.component
+cp -f LICENSE LICENSE-MIT goldsrc_dsp.component/Contents/Resources/
+cp -f AudioUnitSDK/LICENSE.txt goldsrc_dsp.component/Contents/Resources/LICENSE-AudioUnitSDK.txt
+
+xattr -cr goldsrc_dsp.component
+codesign --force --deep --sign - goldsrc_dsp.component
+codesign --verify --deep goldsrc_dsp.component
+
+components="$HOME/Library/Audio/Plug-Ins/Components"
+echo "Installing into $components..."
+mkdir -p "$components"
+rm -rf "$components/goldsrc_dsp.component"
+cp -R goldsrc_dsp.component "$components"
+
 echo
-echo "OK: installed as $target/goldsrc_dsp.vst3 - rescan plug-ins in your DAW"
+echo "OK: installed as $target/goldsrc_dsp.vst3 and $components/goldsrc_dsp.component"
+echo "    - rescan plug-ins in your DAW"

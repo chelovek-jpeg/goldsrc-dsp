@@ -127,8 +127,120 @@ if(SMTG_LINUX OR SMTG_MAC)
     )
 endif()
 
+# ---------------------------------------------------------------------------
+# The Audio Unit build, for Logic Pro and any other macOS Audio Unit host. Not one file in cpp/ is compiled
+# into it: this is Steinberg's own VST3 -> AU wrapper (public.sdk/source/vst/auwrapper, described as
+# "VST 3 -> AU Wrapper" and documented by the SDK's tutorials/audiounit-tutorial), and it is a *host* of the
+# bundle the target above built. It reads plugin.vst3 out of its own Contents/Resources, calls bundleEntry
+# and GetPluginFactory on it, and translates the AudioUnit calls into IAudioProcessor and IEditController
+# ones - so the room, the parameters, the saved state and the VSTGUI editor are the same code, and the same
+# resources, as the VST3. Nothing in this repository was written for it.
+#
+# The SDK spells the same target in cmake/modules/SMTG_AddVST3AuV2.cmake, but its whole body sits behind
+# if(XCODE AND SMTG_ENABLE_AUV2_BUILDS) and build-mac.sh configures with makefiles, so it is written out
+# here instead. The sources, the defines and the frameworks below are that helper's.
+if(SMTG_MAC)
+    # The wrapper derives from ausdk::MusicDeviceBase, and those base classes are Apple's, in a repository
+    # that ships an Xcode project and no CMake file - its readme names adding these sources to your own
+    # target the supported alternative. SMTG_CoreAudioSupport.cmake looks for it next to the VST3 SDK.
+    set(AUNITSDK_DIR "${SDK_DIR}/../AudioUnitSDK" CACHE PATH "Path to Apple's AudioUnitSDK")
+    if(NOT EXISTS "${AUNITSDK_DIR}/include/AudioUnitSDK/AUBase.h")
+        message(FATAL_ERROR
+            "The Audio Unit target needs Apple's AudioUnitSDK, which is not at ${AUNITSDK_DIR}. Clone it"
+            " into the repository root next to vst3sdk with:\n"
+            "  git clone --depth 1 https://github.com/apple/AudioUnitSDK.git AudioUnitSDK")
+    endif()
+
+    configure_file(resource/au-info.plist.in "${CMAKE_CURRENT_BINARY_DIR}/au/Info.plist" @ONLY)
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/au/PkgInfo" CONTENT "BNDL????")
+
+    add_library(goldsrc_dsp_au MODULE
+        "${SDK_DIR}/public.sdk/source/vst/auwrapper/auwrapper.mm"
+        "${SDK_DIR}/public.sdk/source/vst/auwrapper/aucocoaview.mm"
+        "${SDK_DIR}/public.sdk/source/vst/auwrapper/NSDataIBStream.mm"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/ComponentBase.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUScopeElement.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUInputElement.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUOutputElement.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUBase.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUPlugInDispatch.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUBuffer.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUBufferAllocator.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/MusicDeviceBase.cpp"
+        "${AUNITSDK_DIR}/src/AudioUnitSDK/AUMIDIBase.cpp"
+    )
+
+    # A bundle whose extension is .component and whose binary is Contents/MacOS/goldsrc_dsp, the name
+    # CFBundleExecutable in the plist above points at.
+    set_target_properties(goldsrc_dsp_au PROPERTIES
+        OUTPUT_NAME goldsrc_dsp
+        PREFIX ""
+        SUFFIX ".component"
+        BUNDLE TRUE
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/au/Info.plist"
+        POSITION_INDEPENDENT_CODE ON
+    )
+
+    # C++20 is Apple's demand, not ours: AUBase.cpp sorts with std::ranges and AUUtility.h declares a
+    # concept. That header is reached from auwrapper.mm too, so the Objective-C++ half needs the same
+    # standard, and CMake only takes the ObjC++ standard from a variable this project never sets - hence the
+    # explicit flag.
+    target_compile_features(goldsrc_dsp_au PRIVATE cxx_std_20)
+    target_compile_options(goldsrc_dsp_au PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-std=gnu++20>)
+
+    # SMTG_AUWRAPPER_USES_AUSDK switches the wrapper from the retired CoreAudio sample tree to Apple's
+    # headers (auwrapper.h:21). CA_USE_AUDIO_PLUGIN_ONLY=0 is the helper's own value, with its note that 1
+    # makes instruments fail validation; it puts the base class at MusicDeviceBase, so the two MIDI sources
+    # above are compiled too even though this effect takes no MIDI.
+    #
+    # SMTG_AUCocoaUIBase_CLASS_NAME is the Objective-C class aucocoaview.mm implements and auwrapper.mm then
+    # looks up by name with objc_getClass (auwrapper.mm:1959). The helper generates a random suffix so that
+    # two wrapped plug-ins on one machine cannot collide; this one is fixed and distinct by its prefix.
+    target_compile_definitions(goldsrc_dsp_au PRIVATE
+        SMTG_AUWRAPPER_USES_AUSDK
+        CA_USE_AUDIO_PLUGIN_ONLY=0
+        SMTG_AUCocoaUIBase_CLASS_NAME=SMTG_AUCocoaUIBase_goldsrc_dsp
+    )
+
+    target_include_directories(goldsrc_dsp_au PRIVATE "${AUNITSDK_DIR}/include")
+
+    # sdk_hosting is the library the wrapper was written against - Module, ProcessData, ParameterChanges,
+    # and it brings base and pluginterfaces with it. Deliberately absent: macmain.cpp, which would put
+    # bundleEntry in *this* binary, where that entry point belongs to plugin.vst3; and VSTGUI, because the
+    # editor arrives with the bundle that gets loaded.
+    target_link_libraries(goldsrc_dsp_au
+        PRIVATE
+            sdk_hosting
+            "-framework AudioUnit"
+            "-framework AudioToolbox"
+            "-framework CoreAudio"
+            "-framework CoreMIDI"
+            "-framework CoreFoundation"
+            "-framework Cocoa"
+            "-framework Carbon"
+    )
+
+    add_dependencies(goldsrc_dsp_au goldsrc_dsp)
+
+    # The VST3 bundle travels inside the component under the one name the wrapper resolves
+    # (CFBundleCopyResourceURL for "plugin.vst3", auwrapper.mm:733). A copy and not the symlink the SDK build
+    # leaves there: an archive of a symlink arrives as a broken bundle. PkgInfo is the Carbon-era half of the
+    # same identification and CMake only writes it for application bundles.
+    set(au_contents "$<TARGET_BUNDLE_CONTENT_DIR:goldsrc_dsp_au>")
+    add_custom_command(TARGET goldsrc_dsp_au POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${au_contents}/Resources/plugin.vst3"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:goldsrc_dsp>"
+            "${au_contents}/Resources/plugin.vst3"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/au/PkgInfo"
+            "${au_contents}/PkgInfo"
+    )
+
+    # The validator the SDK runs at the end of the VST3 build inspects a VST3, and Logic validates an AU with
+    # auvaltool of its own; ci/mac-checks.sh is where auval is called for this component.
+endif()
+
 # The CLAP side only knows how to embed into Win32 and X11 windows and how to find its skin on those two
-# systems (cpp/clap/clapgui.cpp, cpp/clap/entry.cpp), so macOS gets the VST3 alone.
+# systems (cpp/clap/clapgui.cpp, cpp/clap/entry.cpp), so macOS gets no CLAP build.
 if(SMTG_MAC)
     return()
 endif()

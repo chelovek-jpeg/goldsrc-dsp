@@ -3,8 +3,8 @@ name: macos
 # The macOS build runs here because there is no Mac to build it on: the workflow compiles a universal
 # bundle with the script a contributor would run at home, and ci/mac-checks.sh walks the result and packs
 # goldsrc_dsp_mac.zip. Like the Linux run, this proves the bundle the loader and a host read - the SDK
-# validator ends the compile itself - and nothing here opens the editor on a screen.
-
+# validator ends the compile itself, and Apple's auval checks the Audio Unit component the same target
+# builds for Logic Pro - and nothing here opens the editor on a screen.
 on:
   push:
     branches: [main]
@@ -32,6 +32,11 @@ jobs:
       # release this plug-in is built against.
       - name: Get the VST3 SDK
         run: git clone --recursive --depth 1 --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git vst3sdk
+
+      # Also not committed, and also found by its position: cpp/CMakeLists.txt looks for the Audio Unit base
+      # classes in AudioUnitSDK/ beside vst3sdk/, which is where this clone puts them.
+      - name: Get Apple's AudioUnitSDK
+        run: git clone --depth 1 https://github.com/apple/AudioUnitSDK.git AudioUnitSDK
 
       # Both architectures, so the one archive serves Apple silicon and Intel. A plain local run of the
       # script builds the architecture of that machine alone.
